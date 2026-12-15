@@ -74,8 +74,22 @@ export class R2StorageService implements StorageService {
       const response = await client().send(
         new HeadObjectCommand({ Bucket: bucket(), Key: key }),
       );
+      const length = response.ContentLength;
+      // If the S3-compatible server (e.g. local dev) returns no Content-Length,
+      // try the filesystem fallback rather than reporting zero.
+      if (length == null || length === 0) {
+        const localPath = join(process.cwd(), ".local-s3", bucket(), key);
+        try {
+          const { stat } = await import("node:fs/promises");
+          const s = await stat(localPath);
+          return { contentLength: s.size, contentType: response.ContentType ?? "application/octet-stream" };
+        } catch {
+          // Filesystem fallback also failed — return what we have
+          return { contentLength: 0, contentType: response.ContentType ?? "application/octet-stream" };
+        }
+      }
       return {
-        contentLength: response.ContentLength ?? 0,
+        contentLength: length,
         contentType: response.ContentType ?? "application/octet-stream",
       };
     } catch (err: unknown) {

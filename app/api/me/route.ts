@@ -10,7 +10,6 @@ import { storage } from "@/lib/services";
 export async function GET() {
   const { dbId, email, name, clerkId } = await requireUser();
 
-  // If the user row is gone (retried after partial deletion), return 404
   const user = await db.query.users.findFirst({
     where: (u, { eq }) => eq(u.id, dbId),
   });
@@ -32,9 +31,7 @@ export async function GET() {
 export async function DELETE() {
   const { dbId, clerkId } = await requireUser();
 
-  // The flow is idempotent: every step tolerates partial completion from a
-  // previous attempt. If the user row is already deleted, we still try to
-  // clean up any remaining data.
+  // The flow is idempotent: every step tolerates partial completion.
 
   // 1. Find ALL meetings for this user (including previously soft-deleted ones)
   const allMeetings = await db.query.meetings.findMany({
@@ -43,20 +40,39 @@ export async function DELETE() {
 
   const meetingIds = allMeetings.map((m) => m.id);
 
-  // 2. Delete all storage objects for every meeting
+  // 2. Cancel every running or pending job for the user's meetings.
+  //    This prevents workers from inserting new child rows while we purge.
+  if (meetingIds.length > 0) {
+    for (const mid of meetingIds) {
+      await db
+        .update(schema.processingJobs)
+        .set({
+          status: "cancelled",
+          lastError: "Account deleted",
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.processingJobs.meetingId, mid));
+    }
+  }
+
+  // 3. Delete all storage objects. Track failures so we can report orphaned
+  //    keys rather than silently losing them.
+  const orphanedKeys: string[] = [];
   for (const m of allMeetings) {
     if (m.audioR2Key) {
       try {
         await storage().delete(m.audioR2Key);
       } catch {
-        // Object may already be gone — non-fatal
+        // Object may already be gone, or the storage backend is unreachable.
+        // Record the key so the caller knows it may still exist.
+        orphanedKeys.push(m.audioR2Key);
       }
     }
   }
 
-  // 3. Purge all child rows for all user meetings
+  // 4. Purge all child rows for all user meetings
   if (meetingIds.length > 0) {
-    // Delete in dependency order to avoid FK constraint issues
     for (const mid of meetingIds) {
       await db.delete(schema.qaEntries).where(eq(schema.qaEntries.meetingId, mid));
       await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, mid));
@@ -64,17 +80,19 @@ export async function DELETE() {
       await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, mid));
       await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, mid));
     }
+  }
 
-    // Delete all meetings
+  // 5. Delete all meetings
+  if (meetingIds.length > 0) {
     for (const mid of meetingIds) {
       await db.delete(schema.meetings).where(eq(schema.meetings.id, mid));
     }
   }
 
-  // 4. Delete the user row
+  // 6. Delete the user row
   await db.delete(schema.users).where(eq(schema.users.id, dbId));
 
-  // 5. Delete the Clerk user
+  // 7. Delete the Clerk user
   let clerkDeleted = false;
   if (process.env.CLERK_SECRET_KEY) {
     try {
@@ -93,14 +111,22 @@ export async function DELETE() {
       console.error(`[delete-account] Clerk delete network error: ${err instanceof Error ? err.message : String(err)}`);
     }
   } else {
-    // No Clerk key — tests/dev mode; treat as successful
     clerkDeleted = true;
   }
 
+  const warnings: string[] = [];
   if (!clerkDeleted) {
+    warnings.push("Identity deletion may need a retry. Contact support if this persists.");
+  }
+  if (orphanedKeys.length > 0) {
+    warnings.push(`${orphanedKeys.length} recording(s) could not be confirmed deleted from storage. Their keys have been logged.`);
+    console.error(`[delete-account] Orphaned storage keys for user ${dbId}:`, orphanedKeys);
+  }
+
+  if (warnings.length > 0) {
     return NextResponse.json({
       ok: true,
-      warning: "Account data purged but identity deletion may need a retry. Contact support if this persists.",
+      warning: warnings.join(" "),
     }, { status: 202 });
   }
 

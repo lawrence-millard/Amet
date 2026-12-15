@@ -4,7 +4,7 @@
 // Used for local development when R2/MinIO is not available.
 
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
-import { writeFile, mkdir, unlink, access, constants } from "node:fs/promises";
+import { writeFile, mkdir, unlink } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -78,8 +78,13 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
     case "HEAD": {
       try {
-        await access(filePath, constants.R_OK);
-        res.writeHead(200, corsHeaders());
+        const { stat } = await import("node:fs/promises");
+        const s = await stat(filePath);
+        res.writeHead(200, {
+          ...corsHeaders(),
+          "Content-Length": String(s.size),
+          "Content-Type": "application/octet-stream",
+        });
       } catch {
         res.writeHead(404, corsHeaders());
       }

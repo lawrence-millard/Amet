@@ -66,15 +66,33 @@ export async function POST(
     );
   }
 
-  // Update meeting status and enqueue transcription
-  await db
+  // Atomically transition from awaiting_upload to uploaded.
+  // The conditional WHERE ensures only one concurrent commit succeeds.
+  const [updated] = await db
     .update(schema.meetings)
     .set({
       status: "uploaded",
       audioSizeBytes: meta.contentLength,
       updatedAt: new Date(),
     })
-    .where(eq(schema.meetings.id, id));
+    .where(
+      and(
+        eq(schema.meetings.id, id),
+        eq(schema.meetings.status, "awaiting_upload"),
+      ),
+    )
+    .returning({ id: schema.meetings.id });
+
+  if (!updated) {
+    // Another commit won the race, or status already changed
+    const current = await db.query.meetings.findFirst({
+      where: eq(schema.meetings.id, id),
+    });
+    return NextResponse.json(
+      { ok: false, error: `Meeting is already in status '${current?.status ?? "unknown"}'.` },
+      { status: 409 },
+    );
+  }
 
   // Enqueue the transcription job
   await db.insert(schema.processingJobs).values({
