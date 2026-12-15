@@ -61,3 +61,35 @@ test("/app redirects unauthenticated users to sign-in", { skip: skipHttp }, asyn
     `Has meta refresh: ${hasRedirect}. Has RSC redirect: ${hasRscRedirect}.`,
   );
 });
+
+test("cache headers match the public and private route policy", { skip: skipHttp }, async (t) => {
+  const publicPaths = [
+    "/",
+    "/privacy",
+    "/terms",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/og-image.png",
+  ];
+  for (const path of publicPaths) {
+    await t.test(`${path} is publicly cacheable without Clerk middleware`, async () => {
+      const { status, headers } = await get(path);
+      assert.equal(status, 200);
+      assert.equal(
+        headers.get("cache-control"),
+        "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+      );
+      assert.equal(headers.get("x-clerk-auth-status"), null);
+    });
+  }
+
+  for (const path of ["/app", "/sign-in", "/sign-up", "/api/waitlist"]) {
+    await t.test(`${path} is never cached`, async () => {
+      const { headers } = await get(path);
+      assert.equal(
+        headers.get("cache-control"),
+        "private, no-cache, no-store, max-age=0, must-revalidate",
+      );
+    });
+  }
+});
