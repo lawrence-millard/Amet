@@ -188,7 +188,7 @@ test("groq: a 413 response carries the re-encode guidance", async () => {
     const externalId = await service.submit(path, "en");
     await assert.rejects(
       service.poll(externalId),
-      /Groq transcription failed \(413\).*per-request limit.*Re-encode/s,
+      /Groq transcription failed \(413\)[\s\S]*per-request limit[\s\S]*Re-encode/,
     );
   } finally {
     mock.restore();
@@ -207,7 +207,7 @@ test("groq: an over-limit audio fails before any request, with re-encode guidanc
     const externalId = await service.submit(path, "en");
     await assert.rejects(
       service.poll(externalId),
-      /over the 1\.0 MB per-request transcription limit.*Re-encode/s,
+      /over the 1\.0 MB per-request transcription limit[\s\S]*Re-encode/,
     );
     assert.equal(
       mock.captured.length,

@@ -138,27 +138,44 @@ failure is logged; it never silently collapses everyone into one speaker.
 
 ## Tests
 
+On a fresh clone, run the hermetic unit and mocked-service suites:
+
 ```sh
-# Pipeline tests (needs DATABASE_URL, runs against fakes)
+pnpm test:all
+```
+
+Database cases are skipped unless `DATABASE_URL` is explicitly set. To include
+them, start and migrate the local Postgres first (the IPv4 URL avoids hosts
+where `localhost` resolves to IPv6 while compose publishes IPv4):
+
+```sh
+docker compose up -d db
+DATABASE_URL=postgresql://amet:amet@127.0.0.1:5432/amet pnpm db:migrate
+DATABASE_URL=postgresql://amet:amet@127.0.0.1:5432/amet FAKE_SERVICES=true pnpm test:all
+```
+
+HTTP integration cases are separately opt-in through `BASE_URL`, so an
+accidental server on port 3000 is never tested silently. With `pnpm dev`
+running in another terminal:
+
+```sh
+BASE_URL=http://127.0.0.1:3000 pnpm test:waitlist
+BASE_URL=http://127.0.0.1:3000 pnpm test:auth
+# Or include these cases in the full batch:
+BASE_URL=http://127.0.0.1:3000 pnpm test:all
+```
+
+Targeted suites remain available:
+
+```sh
 pnpm test:pipeline
-
-# Waitlist integration + unit tests (needs running app)
-pnpm test:waitlist
-
-# Rate limits and diarisation (no database needed)
+pnpm test:phase2c
 pnpm test:ratelimit
 pnpm test:diarisation
-
-# Groq transcription and cron drain (mock HTTP; the database cases need DATABASE_URL)
 pnpm test:groq
 pnpm test:cron
 
 # Meeting recovery: retry attempt budgets and fresh upload URLs (DATABASE_URL)
 pnpm test:retry
-
-# Everything, serialised so the worker of one suite cannot claim another's jobs
-pnpm test:all
-
-# Unit tests only
 pnpm test:unit
 ```

@@ -1,19 +1,18 @@
 // ─── Search tests — passage search across multiple meetings ─────────────────
 //
-// Run: DATABASE_URL=postgresql://amet:amet@localhost:5432/amet npx tsx --test tests/search.test.ts
+// Run: DATABASE_URL=postgresql://amet:amet@127.0.0.1:5432/amet pnpm test:search
+// All cases are integration tests and are skipped when DATABASE_URL is unset.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
+import { connectionString, skipDb } from "./db-env.ts";
 import { eq } from "drizzle-orm";
 import { searchPassages } from "../lib/search.ts";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL is required");
-
-const pg = postgres(connectionString, { max: 5, idle_timeout: 5 });
+const pg = postgres(connectionString ?? "postgresql://127.0.0.1:5432/amet", { max: 5, idle_timeout: 5 });
 const db = drizzle(pg, { schema });
 
 interface SeedSegment {
@@ -72,7 +71,7 @@ async function createMeetingWithTranscript(
   return mId;
 }
 
-test("search: finds passages across multiple meetings with segment ids and times", async () => {
+test("search: finds passages across multiple meetings with segment ids and times", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-search2-${Date.now()}`);
   const m1 = await createMeetingWithTranscript(user.id, "Budget Review", [
     { text: "First we walked through the onboarding checklist for the new hires.", startTimeSeconds: 12 },
@@ -108,7 +107,7 @@ test("search: finds passages across multiple meetings with segment ids and times
   await cleanup([m1, m2], [user.id]);
 });
 
-test("search: quoted phrase matches exact wording only", async () => {
+test("search: quoted phrase matches exact wording only", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-phrase-${Date.now()}`);
   const m = await createMeetingWithTranscript(user.id, "Phrase Test", [
     { text: "The budget was approved by finance today.", startTimeSeconds: 30 },
@@ -123,7 +122,7 @@ test("search: quoted phrase matches exact wording only", async () => {
   await cleanup([m], [user.id]);
 });
 
-test("search: short queries fall back to substring matching", async () => {
+test("search: short queries fall back to substring matching", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-short-${Date.now()}`);
   const m = await createMeetingWithTranscript(user.id, "Short Query Test", [
     { text: "Discussed the Q3 budget numbers.", startTimeSeconds: 5 },
@@ -137,7 +136,7 @@ test("search: short queries fall back to substring matching", async () => {
   await cleanup([m], [user.id]);
 });
 
-test("search: no results and other users' meetings stay invisible", async () => {
+test("search: no results and other users' meetings stay invisible", { skip: skipDb }, async () => {
   const owner = await createUser(`clerk-scope-owner-${Date.now()}`);
   const other = await createUser(`clerk-scope-other-${Date.now()}`);
   const m = await createMeetingWithTranscript(owner.id, "Secret Planning", [
@@ -156,7 +155,7 @@ test("search: no results and other users' meetings stay invisible", async () => 
   await cleanup([m], [owner.id, other.id]);
 });
 
-test("search: caps passages per meeting so several meetings surface", async () => {
+test("search: caps passages per meeting so several meetings surface", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-cap-${Date.now()}`);
   const manyHits: SeedSegment[] = [];
   for (let i = 0; i < 9; i++) {
@@ -177,7 +176,7 @@ test("search: caps passages per meeting so several meetings surface", async () =
   await cleanup([m], [user.id]);
 });
 
-test("search: summary matches are returned for meetings with no transcript hit", async () => {
+test("search: summary matches are returned for meetings with no transcript hit", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-summary-${Date.now()}`);
   const m = await createMeetingWithTranscript(user.id, "Summary Only Test", [
     { text: "We talked about hiring plans at a high level.", startTimeSeconds: 5 },
@@ -198,7 +197,7 @@ test("search: summary matches are returned for meetings with no transcript hit",
   await cleanup([m], [user.id]);
 });
 
-test("search: caps short-query passages per meeting so one meeting can't fill the list", async () => {
+test("search: caps short-query passages per meeting so one meeting can't fill the list", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-shortcap-${Date.now()}`);
   const manyHits: SeedSegment[] = [];
   for (let i = 0; i < 9; i++) {
@@ -219,7 +218,7 @@ test("search: caps short-query passages per meeting so one meeting can't fill th
   await cleanup([m], [user.id]);
 });
 
-test("search: FTS index exists on transcript_segments", async () => {
+test("search: FTS index exists on transcript_segments", { skip: skipDb }, async () => {
   const indexResult = await pg`
     SELECT indexname FROM pg_indexes
     WHERE tablename = 'transcript_segments' AND indexname LIKE '%fts%'

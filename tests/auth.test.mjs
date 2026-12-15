@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+// Set BASE_URL to run these HTTP integration tests against a running app.
+const skipHttp = !process.env.BASE_URL;
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 
 /**
@@ -13,7 +15,7 @@ async function get(path, opts = {}) {
   return { status: res.status, headers: res.headers, text };
 }
 
-test("public routes return 200", async (t) => {
+test("public routes return 200", { skip: skipHttp }, async (t) => {
   await t.test("GET / returns 200", async () => {
     const { status } = await get("/");
     assert.equal(status, 200);
@@ -40,7 +42,7 @@ test("public routes return 200", async (t) => {
   });
 });
 
-test("/app redirects unauthenticated users to sign-in", async () => {
+test("/app redirects unauthenticated users to sign-in", { skip: skipHttp }, async () => {
   const { status, text } = await get("/app");
 
   // Clerk's auth.protect() triggers a Next.js RSC redirect. The initial response

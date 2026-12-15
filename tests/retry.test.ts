@@ -191,7 +191,7 @@ test("pipeline: an over-limit stored file fails fast with re-encode guidance", {
   try {
     const result = await processNextJob(fixtures.meetingId);
     assert.equal(result?.status, "pending", "first failure stays retryable");
-    assert.match(result?.lastError ?? "", /per-request transcription limit.*Re-encode/s);
+    assert.match(result?.lastError ?? "", /per-request transcription limit[\s\S]*Re-encode/);
 
     // Exhaust the attempts: the meeting must end failed-but-recoverable,
     // carrying the guidance the user needs.
