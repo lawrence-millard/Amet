@@ -1,29 +1,31 @@
 // ─── Phase 2C tests — search, Q&A, exports, delete, storage download ────────
 //
-// Run: DATABASE_URL=postgresql://amet:amet@localhost:5432/amet FAKE_SERVICES=true npx tsx --test tests/phase2c.test.ts
+// Run: DATABASE_URL=postgresql://amet:amet@127.0.0.1:5432/amet FAKE_SERVICES=true pnpm test:phase2c
+// All cases are integration tests and are skipped when DATABASE_URL is unset.
 
 import test from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
-import { eq, and, isNull, asc, sql } from "drizzle-orm";
+import { connectionString, skipDb } from "./db-env.ts";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import {
   enableFakeServices,
-  storage,
   ai,
   fakeStorage,
 } from "../lib/services/index.ts";
-import { processNextJob } from "../lib/services/pipeline.ts";
 import {
   hardDeleteMeeting,
   MeetingStorageDeletionError,
 } from "../lib/services/meeting-deletion.ts";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL is required");
+async function processNextJob(meetingId: string) {
+  const { processNextJob: process } = await import("../lib/services/pipeline.ts");
+  return process(meetingId);
+}
 
-const pg = postgres(connectionString, { max: 5, idle_timeout: 5 });
+const pg = postgres(connectionString ?? "postgresql://127.0.0.1:5432/amet", { max: 5, idle_timeout: 5 });
 const db = drizzle(pg, { schema });
 
 async function cleanup(meetingId: string, userId: string) {
@@ -76,7 +78,7 @@ async function createCompletedMeeting(userId: string) {
 
 // ─── Test 1: Full-text search ────────────────────────────────────────────────
 
-test("search: FTS index exists and finds meeting by phrase", async () => {
+test("search: FTS index exists and finds meeting by phrase", { skip: skipDb }, async () => {
   enableFakeServices();
   const user = await createUser(`clerk-search-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -117,7 +119,7 @@ test("search: FTS index exists and finds meeting by phrase", async () => {
   await cleanup(mId, user.id);
 });
 
-test("search: ILIKE fallback works for short queries", async () => {
+test("search: ILIKE fallback works for short queries", { skip: skipDb }, async () => {
   enableFakeServices();
   const user = await createUser(`clerk-ilike-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -139,7 +141,7 @@ test("search: ILIKE fallback works for short queries", async () => {
 
 // ─── Test 2: Q&A with citations ─────────────────────────────────────────────
 
-test("ask: AI answers question with citations", async () => {
+test("ask: AI answers question with citations", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-ask-${Date.now()}`);
@@ -174,7 +176,7 @@ test("ask: AI answers question with citations", async () => {
   await cleanup(mId, user.id);
 });
 
-test("ask: AI says no when answer not in transcript", async () => {
+test("ask: AI says no when answer not in transcript", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-noask-${Date.now()}`);
@@ -201,7 +203,7 @@ test("ask: AI says no when answer not in transcript", async () => {
 
 // ─── Test 3: Export ──────────────────────────────────────────────────────────
 
-test("export: meeting has required data for export", async () => {
+test("export: meeting has required data for export", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-export-${Date.now()}`);
@@ -232,7 +234,7 @@ test("export: meeting has required data for export", async () => {
 
 // ─── Test 4: Delete meeting ──────────────────────────────────────────────────
 
-test("delete: meeting and every child row are hard-deleted with audio", async () => {
+test("delete: meeting and every child row are hard-deleted with audio", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-del-${Date.now()}`);
@@ -279,7 +281,7 @@ test("delete: meeting and every child row are hard-deleted with audio", async ()
   }
 });
 
-test("delete: storage failure preserves database rows for retry", async () => {
+test("delete: storage failure preserves database rows for retry", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-del-retry-${Date.now()}`);
@@ -326,7 +328,7 @@ test("delete: storage failure preserves database rows for retry", async () => {
   }
 });
 
-test("delete: cancels queued and running jobs, preserves completed", async () => {
+test("delete: cancels queued and running jobs, preserves completed", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-cancel-${Date.now()}`);
@@ -366,7 +368,7 @@ test("delete: cancels queued and running jobs, preserves completed", async () =>
 
 // ─── Test 5: Delete account ──────────────────────────────────────────────────
 
-test("delete-account: soft-deletes user and all meetings", async () => {
+test("delete-account: soft-deletes user and all meetings", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-acctdel-${Date.now()}`);
@@ -406,7 +408,7 @@ test("delete-account: soft-deletes user and all meetings", async () => {
 
 // ─── Test 6: Storage download fix ────────────────────────────────────────────
 
-test("storage: downloadToTempFile creates a temp file from fake storage", async () => {
+test("storage: downloadToTempFile creates a temp file from fake storage", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const store = fakeStorage();
@@ -421,7 +423,7 @@ test("storage: downloadToTempFile creates a temp file from fake storage", async 
   await store.delete(key);
 });
 
-test("storage: downloadToTempFile throws for missing key", async () => {
+test("storage: downloadToTempFile throws for missing key", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const store = fakeStorage();
@@ -431,7 +433,7 @@ test("storage: downloadToTempFile throws for missing key", async () => {
   );
 });
 
-test("storage: presignedDownloadUrl works in fake mode", async () => {
+test("storage: presignedDownloadUrl works in fake mode", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const store = fakeStorage();
@@ -446,7 +448,7 @@ test("storage: presignedDownloadUrl works in fake mode", async () => {
 
 // ─── Test 7: PDF export generates a valid PDF ────────────────────────────────
 
-test("export: PDF has valid header and extractable text", async () => {
+test("export: PDF has valid header and extractable text", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-pdf-${Date.now()}`);
@@ -539,7 +541,7 @@ function formatTime2(seconds: number): string {
 
 // ─── Test 8: Q&A entries are stored ──────────────────────────────────────────
 
-test("qa_entries: can insert and query Q&A entries", async () => {
+test("qa_entries: can insert and query Q&A entries", { skip: skipDb }, async () => {
   enableFakeServices();
   const user = await createUser(`clerk-qa-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -565,7 +567,7 @@ test("qa_entries: can insert and query Q&A entries", async () => {
 
 // ─── Test 9: Account deletion purges all data ────────────────────────────────
 
-test("delete-account: purges all user rows across every table and zero objects in storage", async () => {
+test("delete-account: purges all user rows across every table and zero objects in storage", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-purge-${Date.now()}`);
@@ -649,7 +651,7 @@ test("delete-account: purges all user rows across every table and zero objects i
 
 // ─── Test 10: Upload ordering — no job runs without committed object ─────────
 
-test("upload-ordering: awaiting_upload meeting has no runnable jobs", async () => {
+test("upload-ordering: awaiting_upload meeting has no runnable jobs", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-order-${Date.now()}`);
@@ -714,7 +716,7 @@ test("upload-ordering: awaiting_upload meeting has no runnable jobs", async () =
 
 // ─── Test 11: Oversized object rejected at commit ────────────────────────────
 
-test("commit: oversized stored object is rejected", async () => {
+test("commit: oversized stored object is rejected", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-oversize-${Date.now()}`);
@@ -752,7 +754,7 @@ test("commit: oversized stored object is rejected", async () => {
 
 // ─── Test 12: Atomic job claim — two claims for same meeting, only one wins ───
 
-test("atomic-claim: only one worker gets a pending job", async () => {
+test("atomic-claim: only one worker gets a pending job", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-atomic-${Date.now()}`);
@@ -802,7 +804,7 @@ test("atomic-claim: only one worker gets a pending job", async () => {
 
 // ─── Test 13: Cancellation safety — cancelled job is not overwritten ─────────
 
-test("cancellation-safety: cancelled job stays cancelled, no segments written after cancellation", async () => {
+test("cancellation-safety: cancelled job stays cancelled, no segments written after cancellation", { skip: skipDb }, async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-cancelsafe-${Date.now()}`);
