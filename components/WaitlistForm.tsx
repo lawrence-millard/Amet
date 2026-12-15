@@ -134,7 +134,7 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
       <button
         type="submit"
         disabled={submitting}
-        className="mt-4 inline-flex h-9 items-center justify-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px disabled:pointer-events-none disabled:opacity-50 sm:w-auto cursor-pointer"
+        className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
       >
         {submitting ? "Joining…" : "Join the waitlist"}
       </button>

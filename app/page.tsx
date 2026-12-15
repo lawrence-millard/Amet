@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { LandingExample } from "@/components/LandingExample";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -47,12 +48,6 @@ const features = [
     title: "Find any conversation again",
     body: "Search a word or phrase across everything you have added and jump straight to the matching moment. Your meetings stop disappearing into old notebooks and exports.",
   },
-];
-
-const exampleDecisions = [
-  { text: "Free tier stays.", time: "12:03" },
-  { text: "Seat limits move to Pro, with a 14-day grace period.", time: "18:26" },
-  { text: "Pricing page ships with the launch, not before.", time: "31:54" },
 ];
 
 const faqs = [
@@ -115,119 +110,7 @@ export default function Home() {
               <WaitlistForm />
             </div>
 
-            <div className="mx-auto mt-14 max-w-3xl text-left" aria-hidden="true">
-              <p className="mb-3 flex items-center gap-1.5 text-meta font-medium text-ink-3">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  aria-hidden="true"
-                  className="shrink-0 text-accent"
-                >
-                  <rect x="1.5" y="2" width="9" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.25" />
-                  <path d="M4 7.5h4M4 4.5h2.5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
-                </svg>
-                Example — a summary Amet produces from a recording you upload
-              </p>
-              <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
-                <div className="flex items-center justify-between border-b border-line px-6 py-4">
-                  <div>
-                    <p className="text-ui font-medium text-ink">
-                      Pricing review — product &amp; growth sync
-                    </p>
-                    <p className="mt-0.5 text-meta text-ink-3">
-                      14 Dec 2026 · 47 min · Audio recording
-                    </p>
-                  </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-positive/25 bg-positive-soft px-2.5 py-1 text-meta font-medium text-positive">
-                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-                    Ready
-                  </span>
-                </div>
-                <div className="grid gap-6 px-6 py-6 sm:grid-cols-2">
-                  <div>
-                    <h3 className="text-ui font-semibold text-ink">In brief</h3>
-                    <p className="mt-2 text-ui leading-relaxed text-ink-2">
-                      The team agreed to keep the starter tier free, move seat
-                      limits to the Pro plan, and hold the March launch date.
-                    </p>
-                    <h3 className="mt-5 text-ui font-semibold text-ink">
-                      Decisions made
-                    </h3>
-                    <ul className="mt-2.5 space-y-2">
-                      {exampleDecisions.map((decision) => (
-                        <li
-                          key={decision.time}
-                          className="flex items-start gap-2.5 text-ui leading-relaxed text-ink-2"
-                        >
-                          <svg
-                            className="mt-1 shrink-0 text-accent"
-                            width="12"
-                            height="12"
-                            viewBox="0 0 12 12"
-                            fill="none"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M2.5 6l2.5 2.5L9.5 3.5"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                          <span>
-                            {decision.text}{" "}
-                            <span className="whitespace-nowrap text-meta text-ink-3">
-                              — from {decision.time}
-                            </span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="rounded-lg bg-surface-2 p-4">
-                    <h3 className="text-ui font-semibold text-ink">
-                      Action items
-                    </h3>
-                    <ul className="mt-3 space-y-3">
-                      <li className="flex items-start gap-3">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-accent bg-accent">
-                          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                            <path
-                              d="M2.5 6l2.5 2.5L9.5 3.5"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="text-accent-on"
-                            />
-                          </svg>
-                        </span>
-                        <p className="text-ui text-ink-3 line-through">
-                          Draft the new seat-limit copy — Daniel
-                        </p>
-                      </li>
-                      <li className="flex items-start gap-3">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line-strong bg-surface" />
-                        <p className="text-ui text-ink">
-                          Send the revised pricing table for sign-off{" "}
-                          <span className="text-ink-3">— Priya</span>
-                        </p>
-                      </li>
-                      <li className="flex items-start gap-3">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-line-strong bg-surface" />
-                        <p className="text-ui text-ink">
-                          Book the launch readiness review{" "}
-                          <span className="text-ink-3">— Maya</span>
-                        </p>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <LandingExample />
           </div>
         </section>
 
