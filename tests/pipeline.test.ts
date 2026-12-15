@@ -11,17 +11,17 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
 import { eq, and, isNull, asc } from "drizzle-orm";
+import { connectionString, skipDb } from "./db-env.ts";
 import {
   enableFakeServices,
-  storage,
-  transcription,
   ai,
   fakeStorage,
 } from "../lib/services/index.ts";
-import { processNextJob } from "../lib/services/pipeline.ts";
 
-const connectionString = process.env.DATABASE_URL;
-const skipDb = !connectionString;
+async function processNextJob(meetingId: string) {
+  const { processNextJob: process } = await import("../lib/services/pipeline.ts");
+  return process(meetingId);
+}
 
 let _sqlClient: ReturnType<typeof postgres> | null = null;
 
@@ -66,7 +66,7 @@ test("migration: all tables exist", { skip: skipDb }, async () => {
     SELECT table_name FROM information_schema.tables
     WHERE table_schema = 'public' ORDER BY table_name
   `;
-  const names = tables.map((r: { table_name: string }) => r.table_name);
+  const names = tables.map((r) => String(r.table_name));
 
   for (const expected of [
     "action_items",
@@ -300,7 +300,7 @@ test("paste transcript: summary works without transcription", { skip: skipDb }, 
   await cleanup(mId, user.id);
 });
 
-test("customisable summary headings", { skip: skipDb }, async () => {
+test("customisable summary headings", async () => {
   enableFakeServices();
 
   const result = await ai().summarize(
@@ -316,7 +316,7 @@ test("customisable summary headings", { skip: skipDb }, async () => {
   assert.ok(result.rawText.length > 0);
 });
 
-test("R2 storage: fake storage put/get", { skip: skipDb }, () => {
+test("R2 storage: fake storage put/get", () => {
   enableFakeServices();
 
   const store = fakeStorage();

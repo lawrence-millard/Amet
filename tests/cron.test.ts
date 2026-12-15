@@ -6,6 +6,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { skipDb } from "./db-env.ts";
 
 // Set before importing the route: the CRON_SECRET also keeps the in-process
 // worker loop off, so the route is the only thing draining the queue.
@@ -18,9 +19,6 @@ async function routeGet() {
   const { GET } = await import("../app/api/cron/process/route.ts");
   return GET;
 }
-
-const connectionString = process.env.DATABASE_URL;
-const skipDb = !connectionString;
 
 function cronRequest(authorization?: string): Request {
   return new Request("http://localhost/api/cron/process", {

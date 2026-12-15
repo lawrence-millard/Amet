@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import postgres from "postgres";
 
+// Set BASE_URL to run these HTTP integration tests against a running app.
+const skipHttp = !process.env.BASE_URL;
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:3000";
-const sql = process.env.DATABASE_URL
+const sql = !skipHttp && process.env.DATABASE_URL
   ? postgres(process.env.DATABASE_URL)
   : null;
 
@@ -26,7 +28,7 @@ const stamp = Date.now();
 const firstEmail = `test-${stamp}-a@example.com`;
 let firstSuccess = null;
 
-test("valid submission is accepted and stored", async () => {
+test("valid submission is accepted and stored", { skip: skipHttp }, async () => {
   const { response, json } = await submit({
     email: firstEmail,
     name: "Test Person",
@@ -45,7 +47,7 @@ test("valid submission is accepted and stored", async () => {
   }
 });
 
-test("blank optional name (the untouched browser field) is accepted as absent", async () => {
+test("blank optional name (the untouched browser field) is accepted as absent", { skip: skipHttp }, async () => {
   // The form always includes the name field; an untouched one arrives as "".
   const { response, json } = await submit({
     email: `test-${stamp}-b@example.com`,
@@ -62,7 +64,7 @@ test("blank optional name (the untouched browser field) is accepted as absent", 
   }
 });
 
-test("invalid email and over-length name are rejected with 400", async () => {
+test("invalid email and over-length name are rejected with 400", { skip: skipHttp }, async () => {
   const invalidEmail = await submit({ email: "not-an-email" });
   assert.equal(invalidEmail.response.status, 400);
   assert.equal(invalidEmail.json.ok, false);
@@ -77,7 +79,7 @@ test("invalid email and over-length name are rejected with 400", async () => {
   assert.ok(longName.json.error);
 });
 
-test("duplicate email returns the same success response as a fresh signup", async () => {
+test("duplicate email returns the same success response as a fresh signup", { skip: skipHttp }, async () => {
   const duplicate = await submit({
     email: firstEmail,
     source: "automated-test",
@@ -91,7 +93,7 @@ test("duplicate email returns the same success response as a fresh signup", asyn
   }
 });
 
-test("requests are rate-limited per IP", async () => {
+test("requests are rate-limited per IP", { skip: skipHttp }, async () => {
   // This file has made exactly 5 requests so far; the 6th within the
   // one-minute window is blocked (limit is 5 per IP per minute). Spoofed
   // forwarding headers are covered by the unit tests in
