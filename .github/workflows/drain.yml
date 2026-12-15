@@ -1,0 +1,56 @@
+name: drain
+
+# Free drain for a Vercel Hobby project, where the built-in cron may only run
+# once a day. Hits GET /api/cron/process every five minutes with the same Bearer
+# secret Vercel sends. Set these once in the repository, then nothing here needs
+# editing:
+#   Settings -> Secrets and variables -> Actions -> Variables:  VERCEL_APP_URL
+#   Settings -> Secrets and variables -> Actions -> Secrets:    CRON_SECRET
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drain
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Drain the processing queue
+        env:
+          VERCEL_APP_URL: ${{ vars.VERCEL_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${VERCEL_APP_URL:-}" ]; then
+            echo "::error::Repository variable VERCEL_APP_URL is not set (Settings -> Secrets and variables -> Actions -> Variables)."
+            exit 1
+          fi
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::error::Repository secret CRON_SECRET is not set (Settings -> Secrets and variables -> Actions -> Secrets)."
+            exit 1
+          fi
+
+          url="${VERCEL_APP_URL%/}/api/cron/process"
+          echo "Draining ${url}"
+
+          status=$(curl -sS --max-time 90 -o response.json -w "%{http_code}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${url}")
+
+          echo "Response: $(cat response.json)"
+          echo "HTTP ${status}"
+
+          if [ "${status}" -lt 200 ] || [ "${status}" -ge 300 ]; then
+            echo "::error::Drain failed with HTTP ${status}. A 401 means the CRON_SECRET here does not match the one in Vercel."
+            exit 1
+          fi
