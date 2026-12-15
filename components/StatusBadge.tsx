@@ -1,10 +1,12 @@
-const STATUS_STYLES: Record<string, string> = {
-  awaiting_upload: "border-info/32 bg-info/8 text-info-foreground",
-  uploaded: "border-info/32 bg-info/8 text-info-foreground",
-  processing: "border-warning/32 bg-warning/10 text-warning-foreground",
-  completed: "border-success/32 bg-success/10 text-success-foreground",
-  failed: "border-destructive/32 bg-destructive/8 text-destructive-foreground",
-};
+import { Badge } from "@/components/ui/badge";
+
+const STATUS_VARIANTS = {
+  awaiting_upload: "info",
+  uploaded: "info",
+  processing: "warning",
+  completed: "success",
+  failed: "error",
+} as const;
 
 const STATUS_LABELS: Record<string, string> = {
   awaiting_upload: "Waiting for upload",
@@ -15,19 +17,19 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function StatusBadge({ status }: { status: string }) {
+  const variant = STATUS_VARIANTS[status as keyof typeof STATUS_VARIANTS] ?? "outline";
+
   return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-meta font-medium ${
-        STATUS_STYLES[status] ?? "border-border bg-muted text-muted-foreground"
-      }`}
+    <Badge
+      variant={variant}
+      size="lg"
+      className="h-6 gap-1.5 rounded-full border border-current/12 px-2.5 font-medium sm:h-5.5 sm:text-xs"
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full bg-current${
-          status === "processing" ? " animate-pulse-soft" : ""
-        }`}
+        className={`size-1.5 rounded-full bg-current${status === "processing" || status === "uploaded" ? " animate-pulse-soft" : ""}`}
         aria-hidden="true"
       />
       {STATUS_LABELS[status] ?? status}
-    </span>
+    </Badge>
   );
 }
