@@ -143,16 +143,12 @@ export default function PrivacyPage() {
 
           <Section title="Deleting a meeting">
             <p className="text-body leading-relaxed text-ink-2">
-              When you delete a meeting, Amet immediately deletes its recording
-              from Cloudflare R2 storage, and the meeting disappears from your
-              account. Storage deletion is best-effort: if it fails (for
-              example, during a storage outage), the meeting still disappears
-              while its recording may remain in storage. Today, the transcript,
-              summary, and action items of a deleted meeting are kept in our
-              database afterwards — they are hidden from the app but not yet
-              erased, and they are removed when you delete your account. We
-              intend to erase this text data with the meeting before the first
-              release.
+              When you delete a meeting, Amet permanently erases its recording,
+              pasted or generated transcript, summary, action items, questions
+              and answers, processing history, and meeting details. If the
+              recording cannot be removed from Cloudflare R2, the database is
+              left untouched and the meeting remains available so you can retry
+              the deletion.
             </p>
           </Section>
 
