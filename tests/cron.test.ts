@@ -132,6 +132,73 @@ test("cron: processes a queued job through to a completed meeting", { skip: skip
   }
 });
 
+test("jobs: overlapping drains cannot run action items before summary", { skip: skipDb }, async () => {
+  const { db, schema } = await import("../db/index.ts");
+  const { eq } = await import("drizzle-orm");
+  const { enableFakeServices } = await import("../lib/services/index.ts");
+  const { runNextJob } = await import("../lib/services/jobs.ts");
+
+  enableFakeServices();
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ clerkId: `serial-${Date.now()}`, email: "serial@test.example.com" })
+    .returning();
+  const [meeting] = await db
+    .insert(schema.meetings)
+    .values({
+      userId: user.id,
+      title: "Serial dependent stages",
+      sourceType: "upload",
+      audioR2Key: "fake/serial.mp3",
+      status: "uploaded",
+    })
+    .returning();
+  await db.insert(schema.processingJobs).values({
+    meetingId: meeting.id,
+    jobType: "transcription",
+    status: "pending",
+  });
+
+  try {
+    const transcription = await runNextJob();
+    assert.equal(transcription?.jobType, "transcription");
+    assert.equal(transcription?.status, "completed");
+
+    const afterTranscription = await db.query.processingJobs.findMany({
+      where: (j, { eq: e }) => e(j.meetingId, meeting.id),
+    });
+    assert.equal(afterTranscription.find((job) => job.jobType === "summary")?.status, "pending");
+    assert.equal(
+      afterTranscription.some((job) => job.jobType === "action_items"),
+      false,
+      "action items must not be claimable before the summary completes",
+    );
+
+    const overlapping = await Promise.all([runNextJob(), runNextJob()]);
+    const runs = overlapping.filter((run) => run !== null);
+    assert.equal(runs.length, 1, "the second drain has no independent stage to claim");
+    assert.equal(runs[0]?.jobType, "summary");
+    assert.equal(runs[0]?.status, "completed");
+
+    const actionItems = await runNextJob();
+    assert.equal(actionItems?.jobType, "action_items");
+    assert.equal(actionItems?.status, "completed");
+
+    const stored = await db.query.meetings.findFirst({
+      where: (m, { eq: e }) => e(m.id, meeting.id),
+    });
+    assert.equal(stored?.status, "completed");
+  } finally {
+    await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, meeting.id));
+    await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, meeting.id));
+    await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, meeting.id));
+    await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, meeting.id));
+    await db.delete(schema.meetings).where(eq(schema.meetings.id, meeting.id));
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  }
+});
+
 test("cron: reclaims a job a killed invocation left running", { skip: skipDb }, async () => {
   const { db, schema } = await import("../db/index.ts");
   const { eq } = await import("drizzle-orm");

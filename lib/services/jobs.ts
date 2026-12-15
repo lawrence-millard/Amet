@@ -88,13 +88,17 @@ async function runClaimedJob(claimed: ClaimedJob): Promise<JobRun> {
     };
   }
 
-  // Transcription done: the summary and action items run as their own jobs.
-  if (result.jobType === "transcription" && result.status === "completed") {
+  // Each dependent stage is queued only after its predecessor completes. This
+  // keeps overlapping drains from running summary and action items concurrently.
+  if (result.status === "completed" && result.jobType === "transcription") {
     await db.insert(schema.processingJobs).values({
       meetingId: claimed.meetingId,
       jobType: "summary",
       status: "pending",
     });
+  }
+
+  if (result.status === "completed" && result.jobType === "summary") {
     await db.insert(schema.processingJobs).values({
       meetingId: claimed.meetingId,
       jobType: "action_items",
