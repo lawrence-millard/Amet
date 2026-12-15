@@ -77,6 +77,62 @@ export async function retryFailedJobs(
 }
 
 /**
+ * Apply edits to title and language while a meeting is still awaiting its
+ * audio upload. A resumed upload must not silently discard what the user
+ * corrected in the form.
+ */
+export async function updateUploadMetadata(
+  meetingId: string,
+  dbId: string,
+  metadata: { title?: string; language?: string },
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  const meeting = await db.query.meetings.findFirst({
+    where: and(
+      eq(schema.meetings.id, meetingId),
+      eq(schema.meetings.userId, dbId),
+      isNull(schema.meetings.deletedAt),
+    ),
+  });
+
+  if (!meeting) {
+    return { ok: false, status: 404, error: "Meeting not found." };
+  }
+
+  if (meeting.status !== "awaiting_upload") {
+    return {
+      ok: false,
+      status: 409,
+      error: `Meeting is already in status '${meeting.status}' — its details can no longer be changed here.`,
+    };
+  }
+
+  const updates: Partial<{ title: string; language: string }> = {};
+  if (metadata.title !== undefined) {
+    const title = metadata.title.trim();
+    if (!title) {
+      return { ok: false, status: 400, error: "Meeting title is required." };
+    }
+    updates.title = title;
+  }
+  if (metadata.language !== undefined) {
+    const language = metadata.language.trim();
+    if (!language) {
+      return { ok: false, status: 400, error: "Language is required." };
+    }
+    updates.language = language;
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await db
+      .update(schema.meetings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(schema.meetings.id, meetingId));
+  }
+
+  return { ok: true, status: 200 };
+}
+
+/**
  * Reissue a presigned upload URL for a meeting whose audio PUT failed or was
  * blocked. Only a meeting still in 'awaiting_upload' qualifies: anything else
  * means the audio is already up.

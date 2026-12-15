@@ -174,7 +174,9 @@ test("pipeline: an over-limit stored file fails fast with re-encode guidance", {
   const { processNextJob } = await import("../lib/services/pipeline.ts");
   enableFakeServices();
 
+  // The cap only applies when Groq is the configured transcriber.
   process.env.GROQ_MAX_FILE_MB = "1";
+  process.env.TRANSCRIBER = "groq";
   const fixtures = await makeMeeting({ status: "uploaded" });
   const { db: db2 } = await import("../db/index.ts");
   await db2
@@ -209,6 +211,86 @@ test("pipeline: an over-limit stored file fails fast with re-encode guidance", {
     assert.equal(storedJob?.status, "failed");
   } finally {
     delete process.env.GROQ_MAX_FILE_MB;
+    delete process.env.TRANSCRIBER;
+    await cleanup(fixtures);
+  }
+});
+
+test("upload limit: follows the configured transcriber", async () => {
+  const { uploadLimitBytes } = await import("../lib/services/index.ts");
+  const prevTranscriber = process.env.TRANSCRIBER;
+  const prevMax = process.env.GROQ_MAX_FILE_MB;
+
+  try {
+    process.env.TRANSCRIBER = "local";
+    assert.equal(
+      uploadLimitBytes(),
+      null,
+      "local Whisper has no per-request cap",
+    );
+
+    process.env.TRANSCRIBER = "groq";
+    process.env.GROQ_MAX_FILE_MB = "25";
+    assert.equal(uploadLimitBytes(), 25 * 1024 * 1024);
+
+    process.env.GROQ_MAX_FILE_MB = "100";
+    assert.equal(uploadLimitBytes(), 100 * 1024 * 1024);
+  } finally {
+    if (prevTranscriber === undefined) delete process.env.TRANSCRIBER;
+    else process.env.TRANSCRIBER = prevTranscriber;
+    if (prevMax === undefined) delete process.env.GROQ_MAX_FILE_MB;
+    else process.env.GROQ_MAX_FILE_MB = prevMax;
+  }
+});
+
+test("metadata: edits while awaiting_upload are saved", { skip: skipDb }, async () => {
+  const { db } = await import("../db/index.ts");
+  const { updateUploadMetadata } = await import("../lib/services/recovery.ts");
+  const fixtures = await makeMeeting();
+
+  try {
+    const outcome = await updateUploadMetadata(fixtures.meetingId, fixtures.userId, {
+      title: "Renamed planning",
+      language: "es",
+    });
+    assert.equal(outcome.ok, true);
+
+    const meeting = await db.query.meetings.findFirst({
+      where: (m, { eq: e }) => e(m.id, fixtures.meetingId),
+    });
+    assert.equal(meeting?.title, "Renamed planning");
+    assert.equal(meeting?.language, "es");
+  } finally {
+    await cleanup(fixtures);
+  }
+});
+
+test("metadata: an uploaded meeting can no longer be edited this way", { skip: skipDb }, async () => {
+  const { updateUploadMetadata } = await import("../lib/services/recovery.ts");
+  const fixtures = await makeMeeting({ status: "uploaded" });
+
+  try {
+    const outcome = await updateUploadMetadata(fixtures.meetingId, fixtures.userId, {
+      title: "Too late",
+    });
+    assert.equal(outcome.ok, false);
+    if (!outcome.ok) assert.equal(outcome.status, 409);
+  } finally {
+    await cleanup(fixtures);
+  }
+});
+
+test("metadata: a blank title is refused", { skip: skipDb }, async () => {
+  const { updateUploadMetadata } = await import("../lib/services/recovery.ts");
+  const fixtures = await makeMeeting();
+
+  try {
+    const outcome = await updateUploadMetadata(fixtures.meetingId, fixtures.userId, {
+      title: "   ",
+    });
+    assert.equal(outcome.ok, false);
+    if (!outcome.ok) assert.equal(outcome.status, 400);
+  } finally {
     await cleanup(fixtures);
   }
 });

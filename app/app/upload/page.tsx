@@ -3,7 +3,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 
 const SUPPORTED_TYPES = [
   "audio/mpeg",
@@ -18,9 +18,8 @@ const SUPPORTED_TYPES = [
 ];
 const SUPPORTED_EXTS = ".mp3,.m4a,.wav,.webm,.ogg,.flac";
 // Groq's per-request transcription cap (the free tier rejects larger files
-// with HTTP 413). Files over it are blocked here with a re-encode path rather
-// than being uploaded and failed later.
-const MAX_SIZE_MB = 25;
+// with HTTP 413) — the default until /api/meetings/upload-limits reports the
+// effective value for the configured transcriber.
 
 type Mode = "upload" | "paste";
 type Stage = "creating" | "uploading" | "committing" | null;
@@ -54,7 +53,32 @@ export default function UploadPage() {
   // A meeting whose audio upload failed stays in 'awaiting_upload'; the next
   // submit resumes it with a fresh presigned URL instead of creating a twin.
   const [resumeId, setResumeId] = useState<string | null>(null);
+  // The server's effective audio cap (null when the transcriber has no
+  // per-request limit). Default matches the production Groq config until the
+  // real value loads.
+  const [maxAudioMB, setMaxAudioMB] = useState<number | null>(25);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/meetings/upload-limits")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && typeof data === "object") {
+          setMaxAudioMB(
+            typeof data.maxAudioMB === "number" && data.maxAudioMB > 0
+              ? data.maxAudioMB
+              : null,
+          );
+        }
+      })
+      .catch(() => {
+        // Keep the default; the server re-checks on create and commit.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const resetError = useCallback(() => setError(null), []);
 
@@ -65,10 +89,10 @@ export default function UploadPage() {
       setError("Unsupported format. Accepted: MP3, M4A, WAV, WebM, OGG, FLAC.");
       return;
     }
-    if (f.size > MAX_SIZE_MB * 1024 * 1024) {
+    if (maxAudioMB !== null && f.size > maxAudioMB * 1024 * 1024) {
       setError(
         `This file is ${(f.size / (1024 * 1024)).toFixed(1)} MB — over the ` +
-          `${MAX_SIZE_MB} MB per-request transcription limit. Re-encode to a ` +
+          `${maxAudioMB} MB per-request transcription limit. Re-encode to a ` +
           `smaller mono file (for example: ffmpeg -i input.m4a -ac 1 -b:a 64k output.mp3) ` +
           `or split the recording into parts, then upload again.`,
       );
@@ -189,7 +213,27 @@ export default function UploadPage() {
         let uploadUrl: string | null = null;
 
         if (meetingId) {
-          // Resume: ask for a fresh presigned URL for the same meeting.
+          // Resume: save the form's title/language onto the stored meeting so
+          // corrections survive, then ask for a fresh presigned URL.
+          const patchRes = await fetch(`/api/meetings/${meetingId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title.trim(), language }),
+          });
+          const patchData = await readJson<ApiErrorResponse>(patchRes);
+          if (patchRes.status === 409) {
+            // The audio is already up (e.g. the earlier attempt committed
+            // after all) — the meeting page shows the honest state.
+            setResumeId(null);
+            router.push(`/app/meetings/${meetingId}`);
+            return;
+          }
+          if (!patchRes.ok || !patchData?.ok) {
+            throw new Error(
+              patchData?.error ?? "Could not save the meeting details for the stored meeting.",
+            );
+          }
+
           const res = await fetch(`/api/meetings/${meetingId}/upload-url`, {
             method: "POST",
           });
@@ -496,7 +540,8 @@ export default function UploadPage() {
                   </>
                 )}
                 <span className="mt-4 text-meta text-ink-3">
-                  MP3, M4A, WAV, WebM, OGG or FLAC · up to {MAX_SIZE_MB} MB
+                  MP3, M4A, WAV, WebM, OGG or FLAC
+                  {maxAudioMB !== null ? ` · up to ${maxAudioMB} MB` : ""}
                 </span>
                 <input
                   ref={fileRef}

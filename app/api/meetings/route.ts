@@ -5,8 +5,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { checkUserRateLimit } from "@/lib/api-rate-limit";
-import { storage } from "@/lib/services";
-import { groqMaxFileBytes } from "@/lib/services/transcription.groq";
+import { storage, uploadLimitBytes } from "@/lib/services";
 import { v4 as uuid } from "uuid";
 
 const SUPPORTED_TYPES = [
@@ -115,13 +114,13 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (audioSize !== null && audioSize > groqMaxFileBytes()) {
-      const limitMb = Math.round(groqMaxFileBytes() / (1024 * 1024));
+    const limitBytes = uploadLimitBytes();
+    if (audioSize !== null && limitBytes !== null && audioSize > limitBytes) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            `Audio file exceeds the ${limitMb} MB per-request transcription ` +
+            `Audio file exceeds the ${Math.round(limitBytes / (1024 * 1024))} MB per-request transcription ` +
             `limit. Re-encode to a smaller mono file (for example: ` +
             `ffmpeg -i input.m4a -ac 1 -b:a 64k output.mp3) or split the ` +
             `recording into parts, then upload again.`,

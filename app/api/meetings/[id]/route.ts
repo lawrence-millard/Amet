@@ -1,10 +1,44 @@
 // ─── GET /api/meetings/[id] — get one meeting; DELETE — soft-delete ─────────
+// ─── PATCH — apply title/language edits while still awaiting upload ─────────
 
 import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
+import { updateUploadMetadata } from "@/lib/services/recovery";
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { dbId } = await requireUser();
+  const { id } = await params;
+
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Invalid JSON body." },
+      { status: 400 },
+    );
+  }
+
+  const metadata: { title?: string; language?: string } = {};
+  if (typeof body.title === "string") metadata.title = body.title;
+  if (typeof body.language === "string") metadata.language = body.language;
+
+  const outcome = await updateUploadMetadata(id, dbId, metadata);
+  if (!outcome.ok) {
+    return NextResponse.json(
+      { ok: false, error: outcome.error },
+      { status: outcome.status },
+    );
+  }
+
+  return NextResponse.json({ ok: true });
+}
 
 export async function GET(
   _request: Request,
