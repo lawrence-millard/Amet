@@ -51,7 +51,8 @@ curl -sI https://www.amett.tech/ | grep -Ei '^(server|x-vercel-id|content-type)'
   ```
 
 - [ ] R2 objects uploaded by the test user are deleted (`npx wrangler r2 object
-  delete amet-uploads/<key>`), or confirmed overwritten by retention rules.
+  delete amet-uploads/<key> --remote` — without `--remote` Wrangler only
+  touches local dev storage), or confirmed overwritten by retention rules.
 
 ## 3. R2 upload works from the production origin
 
@@ -59,7 +60,7 @@ The browser uploads audio directly to R2 with a presigned PUT, so the bucket
 CORS policy must still allow the exact production origin.
 
 - [ ] Bucket CORS policy (`amet-uploads` → Settings → CORS policy, or
-  `npx wrangler r2 bucket cors get amet-uploads`) lists
+  `npx wrangler r2 bucket cors list amet-uploads`) lists
   `https://www.amett.tech` in `AllowedOrigins` with `PUT` in
   `AllowedMethods` — recheck after **any** domain change; a mismatch shows up
   as an opaque browser CORS error.
