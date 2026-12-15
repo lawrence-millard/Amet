@@ -43,22 +43,22 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main">
           <ul className="flex items-center gap-4 text-sm font-medium text-ink-soft sm:gap-6">
-            <li>
+            <li className="hidden sm:block">
               <Link className="inline-block py-1.5 hover:text-ink" href="/#features">
                 Features
               </Link>
             </li>
-            <li>
+            <li className="hidden sm:block">
               <Link className="inline-block py-1.5 hover:text-ink" href="/#faq">
                 FAQ
               </Link>
             </li>
-            <li>
+            <li className="hidden sm:block">
               <Link className="inline-block py-1.5 hover:text-ink" href="/privacy">
                 Privacy
               </Link>
             </li>
-            <li>
+            <li className="hidden sm:block">
               <Link className="inline-block py-1.5 hover:text-ink" href="/terms">
                 Terms
               </Link>
