@@ -81,8 +81,11 @@ export default function PrivacyPage() {
             </p>
             <p className="text-body leading-relaxed text-ink-2">
               Today, a recording is kept in storage for as long as its meeting
-              exists. It is removed when you delete the meeting or delete your
-              account. It is{" "}
+              exists. Deleting the meeting or your account deletes the
+              recording from storage. Storage deletion is best-effort: if a
+              deletion fails (for example, during a storage outage), the
+              recording may remain in storage after the meeting or account is
+              gone. A recording is{" "}
               <strong className="font-semibold text-ink">not</strong> deleted
               automatically after transcription; we intend that to change
               before the first release.
@@ -140,13 +143,16 @@ export default function PrivacyPage() {
 
           <Section title="Deleting a meeting">
             <p className="text-body leading-relaxed text-ink-2">
-              When you delete a meeting, its recording is removed from Cloudflare
-              R2 storage immediately, and the meeting disappears from your
-              account. Today, the transcript, summary, and action items of a
-              deleted meeting are kept in our database afterwards — they are
-              hidden from the app but not yet erased, and they are removed when
-              you delete your account. We intend to erase this text data with
-              the meeting before the first release.
+              When you delete a meeting, Amet immediately deletes its recording
+              from Cloudflare R2 storage, and the meeting disappears from your
+              account. Storage deletion is best-effort: if it fails (for
+              example, during a storage outage), the meeting still disappears
+              while its recording may remain in storage. Today, the transcript,
+              summary, and action items of a deleted meeting are kept in our
+              database afterwards — they are hidden from the app but not yet
+              erased, and they are removed when you delete your account. We
+              intend to erase this text data with the meeting before the first
+              release.
             </p>
           </Section>
 
@@ -155,10 +161,12 @@ export default function PrivacyPage() {
               Deleting your account from Settings permanently removes
               everything: every recording from storage, all meetings,
               transcripts, summaries, action items, questions and answers from
-              the database, and your Clerk sign-in account. Deletion is
-              all-or-nothing by design — if any recording cannot be removed
-              from storage, the process stops and nothing is purged, so you can
-              retry rather than end up half-deleted.
+              the database, and your Clerk sign-in account. If any recording
+              cannot be removed from storage, the process stops before your
+              database is touched — no meeting data is purged, and you can
+              retry. Recordings already removed are not restored, and removing
+              your sign-in identity can occasionally need a retry after
+              everything else is gone.
             </p>
           </Section>
 
