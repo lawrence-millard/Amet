@@ -12,7 +12,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
 import { eq, and, isNull, asc } from "drizzle-orm";
 import {
-  useFakeServices,
+  enableFakeServices,
   storage,
   transcription,
   ai,
@@ -86,7 +86,7 @@ test("migration: all tables exist", { skip: skipDb }, async () => {
 });
 
 test("pipeline: upload → transcription → summary → action items", { skip: skipDb }, async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-pipe-${Date.now()}`);
 
@@ -202,7 +202,7 @@ test("auth scoping: other user's meeting returns nothing", { skip: skipDb }, asy
 });
 
 test("retry: failed jobs reset and retry", { skip: skipDb }, async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-retry-${Date.now()}`);
   const mId = crypto.randomUUID();
@@ -257,7 +257,7 @@ test("retry: failed jobs reset and retry", { skip: skipDb }, async () => {
 });
 
 test("paste transcript: summary works without transcription", { skip: skipDb }, async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-paste-${Date.now()}`);
   const mId = crypto.randomUUID();
@@ -301,7 +301,7 @@ test("paste transcript: summary works without transcription", { skip: skipDb }, 
 });
 
 test("customisable summary headings", { skip: skipDb }, async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const result = await ai().summarize(
     "Test transcript for heading customization.",
@@ -317,7 +317,7 @@ test("customisable summary headings", { skip: skipDb }, async () => {
 });
 
 test("R2 storage: fake storage put/get", { skip: skipDb }, () => {
-  useFakeServices();
+  enableFakeServices();
 
   const store = fakeStorage();
 

@@ -150,8 +150,20 @@ export default function UploadPage() {
         // fake-upload:// URLs skip the upload step (fake storage)
       }
 
-      // Step 3: Processing will be picked up by the background worker.
-      // No need to call /process — the worker polls for pending jobs.
+      // Step 3: Commit the upload — tells the server the audio is fully uploaded
+      // and ready for transcription. Skip for fake-upload URLs (dev/test mode)
+      // and paste meetings (already committed at creation).
+      if (mode === "upload" && data.uploadUrl?.startsWith("http")) {
+        const commitRes = await fetch(`/api/meetings/${meetingId}/commit`, {
+          method: "POST",
+        });
+        const commitData = await commitRes.json();
+        if (!commitRes.ok || !commitData.ok) {
+          setError(commitData.error ?? "Failed to commit upload.");
+          setUploading(false);
+          return;
+        }
+      }
 
       router.push(`/app/meetings/${meetingId}`);
     } catch (err) {

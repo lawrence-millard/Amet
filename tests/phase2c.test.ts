@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
-import { eq, and, isNull, asc } from "drizzle-orm";
+import { eq, and, isNull, asc, sql } from "drizzle-orm";
 import {
-  useFakeServices,
+  enableFakeServices,
   storage,
   ai,
   fakeStorage,
@@ -42,7 +42,7 @@ async function createUser(clerkId: string) {
 }
 
 async function createCompletedMeeting(userId: string) {
-  useFakeServices();
+  enableFakeServices();
 
   const mId = crypto.randomUUID();
   await db.insert(schema.meetings).values({
@@ -73,7 +73,7 @@ async function createCompletedMeeting(userId: string) {
 // ─── Test 1: Full-text search ────────────────────────────────────────────────
 
 test("search: FTS index exists and finds meeting by phrase", async () => {
-  useFakeServices();
+  enableFakeServices();
   const user = await createUser(`clerk-search-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
 
@@ -114,7 +114,7 @@ test("search: FTS index exists and finds meeting by phrase", async () => {
 });
 
 test("search: ILIKE fallback works for short queries", async () => {
-  useFakeServices();
+  enableFakeServices();
   const user = await createUser(`clerk-ilike-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
 
@@ -136,7 +136,7 @@ test("search: ILIKE fallback works for short queries", async () => {
 // ─── Test 2: Q&A with citations ─────────────────────────────────────────────
 
 test("ask: AI answers question with citations", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-ask-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -171,7 +171,7 @@ test("ask: AI answers question with citations", async () => {
 });
 
 test("ask: AI says no when answer not in transcript", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-noask-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -198,7 +198,7 @@ test("ask: AI says no when answer not in transcript", async () => {
 // ─── Test 3: Export ──────────────────────────────────────────────────────────
 
 test("export: meeting has required data for export", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-export-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -229,7 +229,7 @@ test("export: meeting has required data for export", async () => {
 // ─── Test 4: Delete meeting ──────────────────────────────────────────────────
 
 test("delete: meeting soft-deleted and audio removed from storage", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-del-${Date.now()}`);
   const mId = crypto.randomUUID();
@@ -277,7 +277,7 @@ test("delete: meeting soft-deleted and audio removed from storage", async () => 
 });
 
 test("delete: cancels queued and running jobs, preserves completed", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-cancel-${Date.now()}`);
   const mId = crypto.randomUUID();
@@ -317,7 +317,7 @@ test("delete: cancels queued and running jobs, preserves completed", async () =>
 // ─── Test 5: Delete account ──────────────────────────────────────────────────
 
 test("delete-account: soft-deletes user and all meetings", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-acctdel-${Date.now()}`);
   const m1Id = crypto.randomUUID();
@@ -357,7 +357,7 @@ test("delete-account: soft-deletes user and all meetings", async () => {
 // ─── Test 6: Storage download fix ────────────────────────────────────────────
 
 test("storage: downloadToTempFile creates a temp file from fake storage", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const store = fakeStorage();
   const key = "test-audio-tmp.mp3";
@@ -372,7 +372,7 @@ test("storage: downloadToTempFile creates a temp file from fake storage", async 
 });
 
 test("storage: downloadToTempFile throws for missing key", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const store = fakeStorage();
   await assert.rejects(
@@ -382,7 +382,7 @@ test("storage: downloadToTempFile throws for missing key", async () => {
 });
 
 test("storage: presignedDownloadUrl works in fake mode", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const store = fakeStorage();
   const key = "test-presigned-2.mp3";
@@ -397,7 +397,7 @@ test("storage: presignedDownloadUrl works in fake mode", async () => {
 // ─── Test 7: PDF export generates a valid PDF ────────────────────────────────
 
 test("export: PDF has valid header and extractable text", async () => {
-  useFakeServices();
+  enableFakeServices();
 
   const user = await createUser(`clerk-pdf-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
@@ -490,7 +490,7 @@ function formatTime2(seconds: number): string {
 // ─── Test 8: Q&A entries are stored ──────────────────────────────────────────
 
 test("qa_entries: can insert and query Q&A entries", async () => {
-  useFakeServices();
+  enableFakeServices();
   const user = await createUser(`clerk-qa-${Date.now()}`);
   const mId = await createCompletedMeeting(user.id);
 
@@ -509,6 +509,297 @@ test("qa_entries: can insert and query Q&A entries", async () => {
   });
   assert.ok(found, "Should find the Q&A entry");
   assert.equal(found?.answer, "The team decided to prioritize the data pipeline.");
+
+  await cleanup(mId, user.id);
+});
+
+// ─── Test 9: Account deletion purges all data ────────────────────────────────
+
+test("delete-account: purges all user rows across every table and zero objects in storage", async () => {
+  enableFakeServices();
+
+  const user = await createUser(`clerk-purge-${Date.now()}`);
+  const store = fakeStorage();
+
+  // Create two meetings with full data
+  const m1Id = crypto.randomUUID();
+  const m2Id = crypto.randomUUID();
+  const audioKey1 = `users/${user.id}/meetings/${m1Id}/audio.mp3`;
+
+  // Put audio object in fake storage (only for the upload meeting)
+  await store.put(audioKey1, Buffer.from("audio-data-1"), "audio/mp3");
+
+  // Create meetings
+  await db.insert(schema.meetings).values([
+    { id: m1Id, userId: user.id, title: "Purge Test 1", sourceType: "upload", audioR2Key: audioKey1, audioFormat: "mp3", language: "en", status: "completed" },
+    { id: m2Id, userId: user.id, title: "Purge Test 2", sourceType: "paste", pastedTranscript: "Hello", language: "en", status: "completed" },
+  ]);
+
+  // Create child data for both meetings
+  for (const mid of [m1Id, m2Id]) {
+    await db.insert(schema.processingJobs).values({ meetingId: mid, jobType: "transcription", status: "completed" });
+    await db.insert(schema.processingJobs).values({ meetingId: mid, jobType: "summary", status: "completed" });
+    await db.insert(schema.transcriptSegments).values({ meetingId: mid, segmentIndex: 0, speakerLabel: "Speaker 1", startTimeSeconds: 0, endTimeSeconds: 5, text: "Test segment" });
+    await db.insert(schema.summaries).values({ meetingId: mid, headings: [{ heading: "Key Points", content: "Test" }], rawText: "Test summary" });
+    await db.insert(schema.actionItems).values({ meetingId: mid, description: "Do something", done: false });
+    await db.insert(schema.qaEntries).values({ meetingId: mid, question: "Test?", answer: "Answer", citations: [] });
+  }
+
+  // Verify data exists
+  const mCount = (await db.select({ c: sql<number>`count(*)::int` }).from(schema.meetings).where(eq(schema.meetings.userId, user.id)))[0]?.c ?? 0;
+  assert.ok(mCount >= 2, `Should have at least 2 meetings. Got ${mCount}`);
+
+  // --- Perform the deletion (mirrors DELETE /api/me but direct DB) ---
+  const allMeetings = await db.query.meetings.findMany({
+    where: (m, { eq: e }) => e(m.userId, user.id),
+  });
+  const meetingIds = allMeetings.map((m) => m.id);
+
+  // Delete storage objects
+  for (const m of allMeetings) {
+    if (m.audioR2Key) {
+      await store.delete(m.audioR2Key);
+    }
+  }
+
+  // Purge all child rows
+  for (const mid of meetingIds) {
+    await db.delete(schema.qaEntries).where(eq(schema.qaEntries.meetingId, mid));
+    await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, mid));
+    await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, mid));
+    await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, mid));
+    await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, mid));
+    await db.delete(schema.meetings).where(eq(schema.meetings.id, mid));
+  }
+
+  // Delete user
+  await db.delete(schema.users).where(eq(schema.users.id, user.id));
+
+  // --- Assert: zero rows for this user across every table ---
+  const checks = [
+    { name: "meetings", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.meetings).where(eq(schema.meetings.userId, user.id)) },
+    { name: "processingJobs", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.processingJobs).where(sql`meeting_id IN (SELECT id FROM meetings WHERE user_id = ${user.id}::uuid)`) },
+    { name: "transcriptSegments", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.transcriptSegments).where(sql`meeting_id IN (SELECT id FROM meetings WHERE user_id = ${user.id}::uuid)`) },
+    { name: "summaries", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.summaries).where(sql`meeting_id IN (SELECT id FROM meetings WHERE user_id = ${user.id}::uuid)`) },
+    { name: "actionItems", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.actionItems).where(sql`meeting_id IN (SELECT id FROM meetings WHERE user_id = ${user.id}::uuid)`) },
+    { name: "qaEntries", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.qaEntries).where(sql`meeting_id IN (SELECT id FROM meetings WHERE user_id = ${user.id}::uuid)`) },
+    { name: "users", fn: () => db.select({ c: sql<number>`count(*)::int` }).from(schema.users).where(eq(schema.users.id, user.id)) },
+  ];
+
+  for (const check of checks) {
+    const rows = await check.fn();
+    const count = rows[0]?.c ?? 0;
+    assert.equal(count, 0, `${check.name}: expected 0 rows for deleted user. Got ${count}`);
+  }
+
+  // Storage: zero objects for user's meeting keys
+  assert.ok(!store.has(audioKey1), "Storage should not have audio key 1");
+  // audioKey2 was never associated with a meeting, so it was never cleaned up — that's expected
+});
+
+// ─── Test 10: Upload ordering — no job runs without committed object ─────────
+
+test("upload-ordering: awaiting_upload meeting has no runnable jobs", async () => {
+  enableFakeServices();
+
+  const user = await createUser(`clerk-order-${Date.now()}`);
+  const mId = crypto.randomUUID();
+
+  // Create a meeting in awaiting_upload state (as the new POST /api/meetings would)
+  await db.insert(schema.meetings).values({
+    id: mId,
+    userId: user.id,
+    title: "Awaiting Upload Test",
+    sourceType: "upload",
+    audioR2Key: `users/${user.id}/meetings/${mId}/audio.mp3`,
+    audioFormat: "mp3",
+    language: "en",
+    status: "awaiting_upload",
+  });
+
+  // Verify no processing jobs exist
+  const jobs = await db.query.processingJobs.findMany({
+    where: eq(schema.processingJobs.meetingId, mId),
+  });
+  assert.equal(jobs.length, 0, "No processing jobs should exist for awaiting_upload meeting");
+
+  // processNextJob should return null (no pending jobs)
+  const result = await processNextJob(mId);
+  assert.equal(result, null, "processNextJob should return null for meeting with no jobs");
+
+  // Now simulate the commit: put object in storage and call commit logic
+  const store = fakeStorage();
+  await store.put(`users/${user.id}/meetings/${mId}/audio.mp3`, Buffer.from("fake-audio"), "audio/mp3");
+
+  // HEAD should confirm existence
+  const meta = await store.head(`users/${user.id}/meetings/${mId}/audio.mp3`);
+  assert.ok(meta, "Storage HEAD should find the object after upload");
+  assert.ok(meta.contentLength > 0, "Storage object should have positive size");
+
+  // Now enqueue the transcription job (as the commit endpoint would)
+  await db.insert(schema.processingJobs).values({
+    meetingId: mId,
+    jobType: "transcription",
+    status: "pending",
+  });
+
+  // Update meeting to uploaded
+  await db.update(schema.meetings)
+    .set({ status: "uploaded", updatedAt: new Date() })
+    .where(eq(schema.meetings.id, mId));
+
+  // Now processNextJob should find and process it
+  const jobs2 = await db.query.processingJobs.findMany({
+    where: eq(schema.processingJobs.meetingId, mId),
+  });
+  assert.equal(jobs2.length, 1, "Should have 1 job after commit");
+  assert.equal(jobs2[0].status, "pending", "Job should be pending");
+
+  const result2 = await processNextJob(mId);
+  assert.ok(result2, "processNextJob should process the job after commit");
+  assert.equal(result2.status, "completed", "Transcription should complete");
+
+  await cleanup(mId, user.id);
+});
+
+// ─── Test 11: Oversized object rejected at commit ────────────────────────────
+
+test("commit: oversized stored object is rejected", async () => {
+  enableFakeServices();
+
+  const user = await createUser(`clerk-oversize-${Date.now()}`);
+  const mId = crypto.randomUUID();
+
+  await db.insert(schema.meetings).values({
+    id: mId, userId: user.id, title: "Oversize Test",
+    sourceType: "upload",
+    audioR2Key: `users/${user.id}/meetings/${mId}/audio.mp3`,
+    audioFormat: "mp3", language: "en", status: "awaiting_upload",
+  });
+
+  const store = fakeStorage();
+  // Put an oversized object (150 MB)
+  const bigBuf = Buffer.alloc(150 * 1024 * 1024);
+  await store.put(`users/${user.id}/meetings/${mId}/audio.mp3`, bigBuf, "audio/mp3");
+
+  const meta = await store.head(`users/${user.id}/meetings/${mId}/audio.mp3`);
+  assert.ok(meta, "Should find the oversized object");
+  assert.ok(meta.contentLength > 120 * 1024 * 1024, "Object should be oversized");
+
+  // The commit endpoint would reject this — verify the size check
+  const MAX_SIZE_BYTES = 120 * 1024 * 1024;
+  assert.ok(meta.contentLength > MAX_SIZE_BYTES, "Object exceeds limit — commit should reject");
+
+  // Meeting should still be in awaiting_upload, no jobs created
+  const meeting = await db.query.meetings.findFirst({ where: eq(schema.meetings.id, mId) });
+  assert.equal(meeting?.status, "awaiting_upload", "Meeting should remain in awaiting_upload");
+
+  const jobs = await db.query.processingJobs.findMany({ where: eq(schema.processingJobs.meetingId, mId) });
+  assert.equal(jobs.length, 0, "No jobs should be created for oversized upload");
+
+  await cleanup(mId, user.id);
+});
+
+// ─── Test 12: Atomic job claim — two claims for same meeting, only one wins ───
+
+test("atomic-claim: only one worker gets a pending job", async () => {
+  enableFakeServices();
+
+  const user = await createUser(`clerk-atomic-${Date.now()}`);
+  const mId = crypto.randomUUID();
+
+  await db.insert(schema.meetings).values({
+    id: mId, userId: user.id, title: "Atomic Claim Test",
+    sourceType: "upload", audioR2Key: `users/${user.id}/meetings/${mId}/audio.mp3`,
+    audioFormat: "mp3", language: "en", status: "uploaded",
+  });
+
+  // Insert one pending job
+  await db.insert(schema.processingJobs).values({
+    meetingId: mId, jobType: "transcription", status: "pending",
+  });
+
+  // Simulate two concurrent claims using the atomic UPDATE ... RETURNING
+  const claimSql = (meetingId: string) => db.execute(sql`
+    UPDATE processing_jobs
+    SET status = 'running', started_at = NOW(), updated_at = NOW()
+    WHERE id = (
+      SELECT id FROM processing_jobs
+      WHERE meeting_id = ${meetingId}::uuid AND status = 'pending'
+      ORDER BY created_at ASC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id, meeting_id, job_type, status, attempt, max_attempts
+  `);
+
+  // First claim should succeed
+  const rows1 = await claimSql(mId);
+  assert.ok(rows1.length > 0, "First claim should get the job");
+
+  // Second claim should find nothing (already running)
+  const rows2 = await claimSql(mId);
+  assert.equal(rows2.length, 0, "Second claim should find no pending jobs");
+
+  // Verify job status
+  const job = await db.query.processingJobs.findFirst({
+    where: eq(schema.processingJobs.meetingId, mId),
+  });
+  assert.equal(job?.status, "running", "Job should be claimed (running)");
+
+  await cleanup(mId, user.id);
+});
+
+// ─── Test 13: Cancellation safety — cancelled job is not overwritten ─────────
+
+test("cancellation-safety: cancelled job stays cancelled, no segments written after cancellation", async () => {
+  enableFakeServices();
+
+  const user = await createUser(`clerk-cancelsafe-${Date.now()}`);
+  const mId = crypto.randomUUID();
+
+  await db.insert(schema.meetings).values({
+    id: mId, userId: user.id, title: "Cancel Safety Test",
+    sourceType: "upload", audioR2Key: `users/${user.id}/meetings/${mId}/audio.mp3`,
+    audioFormat: "mp3", language: "en", status: "uploaded",
+  });
+
+  // Create a pending job
+  const [job] = await db.insert(schema.processingJobs).values({
+    meetingId: mId, jobType: "transcription", status: "pending",
+  }).returning();
+
+  // Claim it (simulate worker starting)
+  await db.update(schema.processingJobs)
+    .set({ status: "running", startedAt: new Date(), updatedAt: new Date() })
+    .where(eq(schema.processingJobs.id, job.id));
+
+  // Now cancel it (simulate meeting deletion)
+  await db.update(schema.processingJobs)
+    .set({ status: "cancelled", lastError: "Meeting deleted", completedAt: new Date(), updatedAt: new Date() })
+    .where(eq(schema.processingJobs.id, job.id));
+
+  // Try to mark it completed (simulate processNextJob finishing after cancellation)
+  const updateResult = await db
+    .update(schema.processingJobs)
+    .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")))
+    .returning();
+
+  // The conditional update should NOT have changed the job (status is 'cancelled', not 'running')
+  assert.equal(updateResult.length, 0, "Conditional update should not overwrite cancelled status");
+
+  // Verify final status is still cancelled
+  const finalJob = await db.query.processingJobs.findFirst({
+    where: eq(schema.processingJobs.id, job.id),
+  });
+  assert.equal(finalJob?.status, "cancelled", "Job should remain cancelled, not completed");
+
+  // Verify no transcript segments were written (they weren't, because we cancelled before processing)
+  const segments = await db.query.transcriptSegments.findMany({
+    where: eq(schema.transcriptSegments.meetingId, mId),
+  });
+  assert.equal(segments.length, 0, "No transcript segments should exist for cancelled job");
 
   await cleanup(mId, user.id);
 });

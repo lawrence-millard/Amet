@@ -1,6 +1,6 @@
 // ─── Cloudflare R2 storage via S3-compatible API ────────────────────────────
 
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { writeFile, access, constants } from "node:fs/promises";
 import { join } from "node:path";
@@ -67,6 +67,44 @@ export class R2StorageService implements StorageService {
     return getSignedUrl(client(), command, {
       expiresIn: DOWNLOAD_EXPIRY_SECONDS,
     });
+  }
+
+  async head(key: string): Promise<{ contentLength: number; contentType: string } | null> {
+    try {
+      const response = await client().send(
+        new HeadObjectCommand({ Bucket: bucket(), Key: key }),
+      );
+      const length = response.ContentLength;
+      // If the S3-compatible server (e.g. local dev) returns no Content-Length,
+      // try the filesystem fallback rather than reporting zero.
+      if (length == null || length === 0) {
+        const localPath = join(process.cwd(), ".local-s3", bucket(), key);
+        try {
+          const { stat } = await import("node:fs/promises");
+          const s = await stat(localPath);
+          return { contentLength: s.size, contentType: response.ContentType ?? "application/octet-stream" };
+        } catch {
+          // Filesystem fallback also failed — return what we have
+          return { contentLength: 0, contentType: response.ContentType ?? "application/octet-stream" };
+        }
+      }
+      return {
+        contentLength: length,
+        contentType: response.ContentType ?? "application/octet-stream",
+      };
+    } catch (err: unknown) {
+      const code = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+      if (code === 404 || code === 403) return null;
+      // For local S3, fall back to filesystem check
+      const localPath = join(process.cwd(), ".local-s3", bucket(), key);
+      try {
+        const { stat } = await import("node:fs/promises");
+        const s = await stat(localPath);
+        return { contentLength: s.size, contentType: "application/octet-stream" };
+      } catch {
+        throw err;
+      }
+    }
   }
 
   async downloadToTempFile(key: string): Promise<string> {

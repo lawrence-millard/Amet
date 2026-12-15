@@ -117,11 +117,11 @@ export async function DELETE(
     );
   }
 
-  // Cancel queued/running jobs
+  // Cancel queued/running jobs — use 'cancelled' so the worker knows it was deliberate
   await db
     .update(schema.processingJobs)
     .set({
-      status: "failed",
+      status: "cancelled",
       lastError: "Meeting deleted",
       completedAt: new Date(),
       updatedAt: new Date(),
@@ -136,7 +136,7 @@ export async function DELETE(
   await db
     .update(schema.processingJobs)
     .set({
-      status: "failed",
+      status: "cancelled",
       lastError: "Meeting deleted",
       completedAt: new Date(),
       updatedAt: new Date(),

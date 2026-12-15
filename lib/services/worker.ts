@@ -1,21 +1,35 @@
 // ─── Background job worker ──────────────────────────────────────────────────
 //
-// Picks up pending processing_jobs and runs them. Started on first import
-// (typically when any API route loads the services module). Runs at most
-// one job at a time to avoid overloading the machine.
+// Picks up pending processing_jobs and runs them atomically. Started on first
+// import (typically when any API route loads the services module). Runs at most
+// one job at a time.
 
-import { processNextJob, type JobStatus } from "./pipeline";
+import { processNextJob, claimAnyJob, type JobStatus } from "./pipeline";
+import { eq } from "drizzle-orm";
 
 let running = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const POLL_INTERVAL_MS = 2000;
 
-function start(): void {
+export function start(): void {
   if (timer) return;
   console.log("[worker] Background job worker started");
   timer = setInterval(tick, POLL_INTERVAL_MS);
   tick(); // immediate first tick
+}
+
+/** Stop the worker (for tests to exit cleanly). */
+export function stop(): void {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+    console.log("[worker] Background job worker stopped");
+  }
+}
+
+export function isRunning(): boolean {
+  return running;
 }
 
 async function tick(): Promise<void> {
@@ -23,51 +37,69 @@ async function tick(): Promise<void> {
   running = true;
 
   try {
-    // Import db lazily to avoid circular deps at module load
-    const { db, schema } = await import("@/db");
-    const { eq, asc } = await import("drizzle-orm");
+    // Atomically claim any pending job
+    const claimed = await claimAnyJob();
+    if (!claimed) return;
 
-    // Find one pending job
-    const job = await db.query.processingJobs.findFirst({
-      where: (j, { eq: e }) => e(j.status, "pending"),
-      orderBy: (j, { asc }) => asc(j.createdAt),
+    const { db: dbMod, schema: schemaMod } = await import("@/db");
+
+    // Check if the meeting is still active before processing
+    const meeting = await dbMod.query.meetings.findFirst({
+      where: (m, { eq: e }) => e(m.id, claimed.meetingId),
     });
-
-    if (!job) {
-      // No pending jobs — nothing to do
+    if (!meeting || meeting.deletedAt) {
+      // Meeting deleted — cancel the job we just claimed
+      await dbMod
+        .update(schemaMod.processingJobs)
+        .set({
+          status: "cancelled",
+          lastError: "Meeting deleted",
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(schemaMod.processingJobs.id, claimed.id));
       return;
     }
 
-    console.log(`[worker] Processing job ${job.id} (${job.jobType}) for meeting ${job.meetingId}`);
-    const result: JobStatus | null = await processNextJob(job.meetingId);
+    console.log(`[worker] Processing job ${claimed.id} (${claimed.jobType}) for meeting ${claimed.meetingId}`);
+    const result: JobStatus | null = await processNextJob(claimed.meetingId, {
+      id: claimed.id,
+      jobType: claimed.jobType,
+      attempt: claimed.attempt,
+      maxAttempts: claimed.maxAttempts,
+    });
 
     if (result) {
       console.log(
-        `[worker] Job ${job.id}: ${result.status}` +
+        `[worker] Job ${claimed.id}: ${result.status}` +
           (result.lastError ? ` (${result.lastError.slice(0, 80)})` : ""),
       );
 
       // If transcription completed, chain summary + action_items jobs
       if (result.jobType === "transcription" && result.status === "completed") {
-        await db.insert(schema.processingJobs).values({
-          meetingId: job.meetingId,
+        await dbMod.insert(schemaMod.processingJobs).values({
+          meetingId: claimed.meetingId,
           jobType: "summary",
           status: "pending",
         });
-        await db.insert(schema.processingJobs).values({
-          meetingId: job.meetingId,
+        await dbMod.insert(schemaMod.processingJobs).values({
+          meetingId: claimed.meetingId,
           jobType: "action_items",
           status: "pending",
         });
       }
 
-      // If action_items completed, mark meeting as completed
+      // If action_items completed, mark meeting as completed — only if not deleted
       if (result.jobType === "action_items" && result.status === "completed") {
-        const { db: db2, schema: schema2 } = await import("@/db");
-        await db2
-          .update(schema2.meetings)
-          .set({ status: "completed", updatedAt: new Date() })
-          .where(eq(schema2.meetings.id, job.meetingId));
+        const m = await dbMod.query.meetings.findFirst({
+          where: (mm, { eq: e }) => e(mm.id, claimed.meetingId),
+        });
+        if (m && !m.deletedAt) {
+          await dbMod
+            .update(schemaMod.meetings)
+            .set({ status: "completed", updatedAt: new Date() })
+            .where(eq(schemaMod.meetings.id, claimed.meetingId));
+        }
       }
     }
   } catch (err) {

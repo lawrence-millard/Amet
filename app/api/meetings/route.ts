@@ -8,15 +8,15 @@ import { storage } from "@/lib/services";
 import { v4 as uuid } from "uuid";
 
 const SUPPORTED_TYPES = [
-  "audio/mpeg",        // .mp3
-  "audio/mp4",         // .m4a (some browsers)
-  "audio/x-m4a",       // .m4a
-  "audio/wav",         // .wav
-  "audio/wave",        // .wav (alt)
-  "audio/x-wav",       // .wav (alt)
-  "audio/webm",        // .webm
-  "audio/ogg",         // .ogg
-  "audio/flac",        // .flac
+  "audio/mpeg",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/wav",
+  "audio/wave",
+  "audio/x-wav",
+  "audio/webm",
+  "audio/ogg",
+  "audio/flac",
 ];
 
 const MAX_SIZE_MB = 120;
@@ -133,7 +133,9 @@ export async function POST(request: Request) {
     uploadUrl = await storage().presignedUploadUrl(audioR2Key, audioContentType);
   }
 
-  // Create meeting
+  // Create meeting. For uploads, the meeting starts in 'awaiting_upload'
+  // and no processing jobs are created until the commit endpoint is called
+  // after the browser completes its PUT.
   await db.insert(schema.meetings).values({
     id: meetingId,
     userId: dbId,
@@ -144,12 +146,12 @@ export async function POST(request: Request) {
     audioSizeBytes: audioSize,
     pastedTranscript: pastedTranscript,
     language,
-    status: sourceType === "paste" ? "processing" : "uploaded",
+    status: sourceType === "paste" ? "processing" : "awaiting_upload",
   });
 
   // Create processing jobs
   if (sourceType === "paste") {
-    // Materialize pasted text as transcript segments so AI jobs can read them.
+    // For paste, materialize transcript and enqueue AI jobs immediately
     if (pastedTranscript) {
       await db.insert(schema.transcriptSegments).values({
         meetingId,
@@ -161,7 +163,6 @@ export async function POST(request: Request) {
       });
     }
 
-    // For paste, create summary + action_items jobs (skip transcription)
     await db.insert(schema.processingJobs).values({
       meetingId,
       jobType: "summary",
@@ -172,14 +173,8 @@ export async function POST(request: Request) {
       jobType: "action_items",
       status: "pending",
     });
-  } else {
-    // For upload, create transcription job
-    await db.insert(schema.processingJobs).values({
-      meetingId,
-      jobType: "transcription",
-      status: "pending",
-    });
   }
+  // For upload, do NOT create jobs yet — the commit endpoint does that
 
   return NextResponse.json({
     ok: true,
@@ -188,7 +183,7 @@ export async function POST(request: Request) {
       title,
       sourceType,
       language,
-      status: sourceType === "paste" ? "processing" : "uploaded",
+      status: sourceType === "paste" ? "processing" : "awaiting_upload",
     },
     uploadUrl,
   });

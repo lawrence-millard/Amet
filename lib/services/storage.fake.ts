@@ -37,6 +37,12 @@ export class FakeStorageService implements StorageService {
     return tmpPath;
   }
 
+  async head(key: string): Promise<{ contentLength: number; contentType: string } | null> {
+    const obj = this.store.get(key);
+    if (!obj) return null;
+    return { contentLength: obj.contents.length, contentType: obj.contentType };
+  }
+
   /** Direct access for tests — bypass pre-signed URLs. */
   get(key: string): Buffer | undefined {
     return this.store.get(key)?.contents;
