@@ -41,10 +41,24 @@ async function claimJob(meetingId: string) {
 }
 
 /**
+ * Return jobs left 'running' by an invocation that died mid-flight (a killed
+ * serverless function never gets to clean up) back to the queue.
+ */
+async function reclaimStalledJobs(): Promise<void> {
+  await db.execute(sql`
+    UPDATE processing_jobs
+    SET status = 'pending', last_error = 'Reclaimed after a stalled run', updated_at = NOW()
+    WHERE status = 'running' AND started_at < NOW() - INTERVAL '10 minutes'
+  `);
+}
+
+/**
  * Atomically claim any pending job across all meetings.
- * Used by the background worker.
+ * Used by the worker, the cron drain and the inline first job.
  */
 async function claimAnyJob() {
+  await reclaimStalledJobs();
+
   const rows = await db.execute(sql`
     UPDATE processing_jobs
     SET status = 'running', started_at = NOW(), updated_at = NOW()

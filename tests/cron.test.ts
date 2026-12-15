@@ -131,3 +131,55 @@ test("cron: processes a queued job through to a completed meeting", { skip: skip
     await db.delete(schema.users).where(eq(schema.users.id, user.id));
   }
 });
+
+test("cron: reclaims a job a killed invocation left running", { skip: skipDb }, async () => {
+  const { db, schema } = await import("../db/index.ts");
+  const { eq } = await import("drizzle-orm");
+  const { enableFakeServices } = await import("../lib/services/index.ts");
+
+  enableFakeServices();
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ clerkId: `cron-stalled-${Date.now()}`, email: "cron-stalled@test.example.com" })
+    .returning();
+  const [meeting] = await db
+    .insert(schema.meetings)
+    .values({
+      userId: user.id,
+      title: "Stalled run",
+      sourceType: "upload",
+      audioR2Key: "fake/stalled.mp3",
+      status: "processing",
+    })
+    .returning();
+  // A serverless function killed mid-run leaves the row 'running' forever.
+  await db.insert(schema.processingJobs).values({
+    meetingId: meeting.id,
+    jobType: "transcription",
+    status: "running",
+    startedAt: new Date(Date.now() - 20 * 60 * 1000),
+  });
+
+  try {
+    const GET = await routeGet();
+    const response = await GET(cronRequest("Bearer test-cron-secret"));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    assert.equal(body.ok, true, `unexpected errors: ${JSON.stringify(body.errors)}`);
+    assert.equal(body.processed, 3, "the reclaimed job runs, then summary and action items");
+
+    const stored = await db.query.meetings.findFirst({
+      where: (m, { eq: e }) => e(m.id, meeting.id),
+    });
+    assert.equal(stored?.status, "completed");
+  } finally {
+    await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, meeting.id));
+    await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, meeting.id));
+    await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, meeting.id));
+    await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, meeting.id));
+    await db.delete(schema.meetings).where(eq(schema.meetings.id, meeting.id));
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  }
+});

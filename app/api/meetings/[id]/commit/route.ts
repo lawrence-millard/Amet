@@ -9,6 +9,10 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
+import { runNextJob } from "@/lib/services/jobs";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_SIZE_BYTES = 120 * 1024 * 1024; // 120 MB
 
@@ -127,6 +131,22 @@ export async function POST(
     );
   }
 
+  // Optional fallback for platforms without a frequent cron: run one job before
+  // answering. Bounded by the function duration; whatever is left waits for the
+  // next drain, and a stalled run is reclaimed by the claim.
+  let inline: { jobType: string; status: string } | null = null;
+  if (process.env.INLINE_FIRST_JOB === "true") {
+    try {
+      const run = await runNextJob();
+      if (run) inline = { jobType: run.jobType, status: run.status };
+    } catch (error) {
+      console.error(
+        "[commit] inline processing failed:",
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     meeting: {
@@ -134,5 +154,6 @@ export async function POST(
       title: meeting.title,
       status: "uploaded",
     },
+    inline,
   });
 }

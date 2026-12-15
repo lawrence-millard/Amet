@@ -91,6 +91,9 @@ If you deploy on a domain Clerk does not know, add that domain under
    | `CRON_SECRET` | `openssl rand -hex 32` |
    | `TRUST_PROXY_HEADERS` | `true` |
 
+   Optional: `INLINE_FIRST_JOB=true` makes the commit route run the first job
+   before answering (see step 7).
+
    `TRANSCRIBER=groq` is what keeps Python out of the deployment. Leave
    `FAKE_SERVICES` unset (anything other than `true` uses the real services).
    `TRUST_PROXY_HEADERS=true` is required: without it the production build answers
@@ -149,24 +152,79 @@ secret, and 401 in any environment where `CRON_SECRET` is unset.
 
 **Plan limit, read this before you pick a schedule.** Vercel Hobby accepts cron
 jobs that run **once per day at most**; a sub-daily expression fails the
-deployment. So the repo ships the deployable daily schedule, and a meeting sits
-queued until that run — fine for a smoke test, not for real use. On Pro, change
-`vercel.json` to drain every two minutes:
+deployment with *"Hobby accounts are limited to daily Cron Jobs"*. A day of
+waiting for a finished transcript is not acceptable, so pick one of these.
+
+**Best on Pro: `*/2 * * * *`.** Change `vercel.json` to
 
 ```json
 { "crons": [{ "path": "/api/cron/process", "schedule": "*/2 * * * *" }] }
 ```
 
-On Hobby, either trigger the drain yourself after an upload, or point a free
-external scheduler at the endpoint:
+and redeploy. Nothing else changes, nothing to host, and the drain runs inside
+Vercel with `CRON_SECRET` already wired. Tradeoff: Pro is $20/month per member.
+
+**Best on Hobby: a free external scheduler hitting the same route every five
+minutes.** GitHub Actions needs no card and keeps a log you can read; cron-job.org
+takes two minutes to set up. Either way the request is
 
 ```bash
 curl -sS -H "Authorization: Bearer $CRON_SECRET" \
   https://your-app.vercel.app/api/cron/process
 ```
 
-Each invocation handles at most three jobs, so a backlog needs the scheduler to
-fire repeatedly (or a few manual curls).
+and the header is the only thing that matters — without it the route answers 401.
+
+GitHub Actions, in the repository as `.github/workflows/drain.yml`
+(`CRON_SECRET` as a repository secret, never in the file):
+
+```yaml
+name: drain
+on:
+  schedule: [{ cron: "*/5 * * * *" }]
+  workflow_dispatch:
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sS --fail-with-body -X GET \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://your-app.vercel.app/api/cron/process
+```
+
+cron-job.org instead: **Create cronjob** → URL as above, schedule every 5
+minutes, then under **Advanced → Headers** add
+`Authorization: Bearer <CRON_SECRET>`.
+
+What to expect from either free path:
+
+- scheduling is not exact — GitHub's scheduler is frequently 5–15 minutes late
+  under load and disables schedules after 60 days of repository inactivity;
+  cron-job.org is usually within a minute but its free tier rate-limits.
+- each hit handles three jobs, so one meeting needs one hit; a backlog of five
+  meetings needs two or three hits, i.e. up to ten minutes.
+- a five-minute cadence means an upload takes roughly one to six minutes to a
+  transcript rather than the ~15 seconds Pro's two-minute cron gives.
+
+**Cheapest in-app alternative: `INLINE_FIRST_JOB=true`.** The commit route then
+runs one job before it answers, so the meeting starts processing the moment the
+upload lands and the rest of the queue still drains on the schedule. It costs
+request time (the client waits while the first job runs, bounded by the function
+duration) and it does not replace a scheduler — a queue still only finishes when
+something calls the route.
+
+Check that a drain actually drained:
+
+```sql
+select job_type, status, attempt, last_error, started_at from processing_jobs
+order by created_at desc limit 10;                                  -- all completed?
+select status, count(*) from meetings group by status;              -- any 'uploaded' left?
+```
+
+A meeting still `uploaded` with its transcription job `pending` means nothing is
+calling the route: confirm the scheduler fires (Actions log or cron-job.org
+history) and that the secret it sends matches the Vercel environment variable.
 
 ## 8. What to check afterwards
 
