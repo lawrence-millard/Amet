@@ -26,6 +26,41 @@ const DEFAULT_TIMEOUT_MS = 45_000;
 const MAX_TIMEOUT_MS = 50_000;
 const SPEAKER_LABEL = "Speaker 1";
 
+/** Re-encode hint shared by every over-limit message, so a user always gets a
+ * working path instead of a dead end. */
+export const REENCODE_HINT =
+  "Re-encode to a smaller mono file (for example: ffmpeg -i input.m4a -ac 1 -b:a 64k output.mp3) or split the recording into parts, then upload again.";
+
+/**
+ * The per-request audio size limit of the transcription service. Groq's free
+ * tier rejects larger files with HTTP 413. Override with GROQ_MAX_FILE_MB for
+ * a tier with a higher cap. Read on every call so tests can shrink it.
+ */
+export function groqMaxFileBytes(): number {
+  const configured = Number(process.env.GROQ_MAX_FILE_MB);
+  const mb =
+    Number.isFinite(configured) && configured > 0 ? configured : 25;
+  return Math.round(mb * 1024 * 1024);
+}
+
+export class AudioTooLargeError extends Error {
+  readonly sizeBytes: number;
+  readonly limitBytes: number;
+  constructor(sizeBytes: number, limitBytes: number) {
+    super(
+      `Audio file is ${mb(sizeBytes)} MB — over the ${mb(limitBytes)} MB ` +
+        `per-request transcription limit. ${REENCODE_HINT}`,
+    );
+    this.name = "AudioTooLargeError";
+    this.sizeBytes = sizeBytes;
+    this.limitBytes = limitBytes;
+  }
+}
+
+function mb(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
 const CONTENT_TYPES: Record<string, string> = {
   ".flac": "audio/flac",
   ".m4a": "audio/mp4",
@@ -72,6 +107,13 @@ export class GroqTranscriptionService implements TranscriptionService {
 
     const audio = await readAudio(key);
 
+    const limitBytes = groqMaxFileBytes();
+    if (audio.length > limitBytes) {
+      // Fail before the request: Groq would answer 413 and the transcript
+      // would never arrive. The message carries the working path.
+      throw new AudioTooLargeError(audio.length, limitBytes);
+    }
+
     const form = new FormData();
     form.append(
       "file",
@@ -100,6 +142,15 @@ export class GroqTranscriptionService implements TranscriptionService {
     if (!response.ok) {
       // Throwing keeps the job retryable: the pipeline increments the attempt
       // and resets it to pending. A transcript is never fabricated.
+      if (response.status === 413) {
+        // The service rejected the file on size; tell the user the way out
+        // rather than leaving a bare status code on a failed meeting.
+        throw new Error(
+          `Groq transcription failed (413): the audio is over the ` +
+            `${(limitBytes / (1024 * 1024)).toFixed(0)} MB per-request limit. ` +
+            REENCODE_HINT,
+        );
+      }
       throw new Error(`Groq transcription failed (${response.status}): ${summarise(body)}`);
     }
 

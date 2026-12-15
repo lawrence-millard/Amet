@@ -1,9 +1,8 @@
 // ─── POST /api/meetings/[id]/retry — retry failed processing jobs ───────────
 
 import { NextResponse } from "next/server";
-import { eq, and, isNull } from "drizzle-orm";
-import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { retryFailedJobs } from "@/lib/services/recovery";
 
 export async function POST(
   _request: Request,
@@ -12,42 +11,12 @@ export async function POST(
   const { dbId } = await requireUser();
   const { id } = await params;
 
-  const meeting = await db.query.meetings.findFirst({
-    where: and(
-      eq(schema.meetings.id, id),
-      eq(schema.meetings.userId, dbId),
-      isNull(schema.meetings.deletedAt),
-    ),
-  });
-
-  if (!meeting) {
+  const outcome = await retryFailedJobs(id, dbId);
+  if (!outcome.ok) {
     return NextResponse.json(
-      { ok: false, error: "Meeting not found." },
-      { status: 404 },
+      { ok: false, error: outcome.error },
+      { status: outcome.status },
     );
-  }
-
-  // Reset failed jobs to pending
-  await db
-    .update(schema.processingJobs)
-    .set({
-      status: "pending",
-      lastError: null,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(schema.processingJobs.meetingId, id),
-        eq(schema.processingJobs.status, "failed"),
-      ),
-    );
-
-  // Also reset meeting status if it was failed
-  if (meeting.status === "failed") {
-    await db
-      .update(schema.meetings)
-      .set({ status: "processing", updatedAt: new Date() })
-      .where(eq(schema.meetings.id, id));
   }
 
   return NextResponse.json({

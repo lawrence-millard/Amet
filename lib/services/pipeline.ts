@@ -3,6 +3,7 @@
 import { eq, and, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { storage, transcription, ai } from "./index";
+import { AudioTooLargeError, groqMaxFileBytes } from "./transcription.groq";
 
 export interface JobStatus {
   jobType: string;
@@ -290,6 +291,13 @@ async function processTranscription(meetingId: string, jobId: string) {
   }
 
   const audioKey = meeting.audioR2Key ?? "";
+
+  // A file over the per-request limit can never transcribe — fail it with the
+  // re-encode guidance instead of burning attempts on a guaranteed 413.
+  if (meeting.audioSizeBytes && meeting.audioSizeBytes > groqMaxFileBytes()) {
+    throw new AudioTooLargeError(meeting.audioSizeBytes, groqMaxFileBytes());
+  }
+
   const localPath = await downloadAudioForTranscription(audioKey);
 
   await guardActive(meetingId, jobId);

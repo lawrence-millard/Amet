@@ -385,6 +385,26 @@ export default function MeetingDetailPage() {
           </div>
         </div>
 
+        {/* Awaiting upload state — the audio never finished uploading */}
+        {meeting.status === "awaiting_upload" && (
+          <div className="mt-7 rounded-lg border border-info/20 bg-info-soft px-5 py-4">
+            <p className="text-ui font-semibold text-info">
+              Waiting for the audio upload
+            </p>
+            <p className="mt-1 text-ui-sm leading-relaxed text-info">
+              The audio upload did not finish, so processing has not started.
+              Nothing is lost — start again from New meeting and pick the same
+              recording, or delete this meeting if you no longer need it.
+            </p>
+            <button
+              onClick={() => router.push("/app/upload")}
+              className="mt-4 inline-flex h-9 items-center rounded-md border border-info/30 bg-surface px-4 text-ui font-medium text-info transition-colors duration-150 ease-out-soft hover:bg-info-soft cursor-pointer"
+            >
+              Upload the recording again
+            </button>
+          </div>
+        )}
+
         {/* Processing state */}
         {isProcessing && (
           <div className="mt-7 rounded-lg border border-warn/25 bg-warn-soft px-5 py-4">

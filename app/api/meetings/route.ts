@@ -6,6 +6,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { checkUserRateLimit } from "@/lib/api-rate-limit";
 import { storage } from "@/lib/services";
+import { groqMaxFileBytes } from "@/lib/services/transcription.groq";
 import { v4 as uuid } from "uuid";
 
 const SUPPORTED_TYPES = [
@@ -19,8 +20,6 @@ const SUPPORTED_TYPES = [
   "audio/ogg",
   "audio/flac",
 ];
-
-const MAX_SIZE_MB = 120;
 
 // ─── GET ─────────────────────────────────────────────────────────────────────
 
@@ -116,9 +115,17 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (audioSize !== null && audioSize > MAX_SIZE_MB * 1024 * 1024) {
+    if (audioSize !== null && audioSize > groqMaxFileBytes()) {
+      const limitMb = Math.round(groqMaxFileBytes() / (1024 * 1024));
       return NextResponse.json(
-        { ok: false, error: `Audio file exceeds ${MAX_SIZE_MB} MB limit.` },
+        {
+          ok: false,
+          error:
+            `Audio file exceeds the ${limitMb} MB per-request transcription ` +
+            `limit. Re-encode to a smaller mono file (for example: ` +
+            `ffmpeg -i input.m4a -ac 1 -b:a 64k output.mp3) or split the ` +
+            `recording into parts, then upload again.`,
+        },
         { status: 400 },
       );
     }

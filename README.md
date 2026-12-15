@@ -153,6 +153,9 @@ pnpm test:diarisation
 pnpm test:groq
 pnpm test:cron
 
+# Meeting recovery: retry attempt budgets and fresh upload URLs (DATABASE_URL)
+pnpm test:retry
+
 # Everything, serialised so the worker of one suite cannot claim another's jobs
 pnpm test:all
 

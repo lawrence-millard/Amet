@@ -9,13 +9,12 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
+import { groqMaxFileBytes } from "@/lib/services/transcription.groq";
 import { clearBudget, startBudget } from "@/lib/services/budget";
 import { runJobForMeeting } from "@/lib/services/jobs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-
-const MAX_SIZE_BYTES = 120 * 1024 * 1024; // 120 MB
 
 class RaceError extends Error {
   constructor() {
@@ -70,10 +69,20 @@ export async function POST(
     );
   }
 
-  // Verify size is within the limit
-  if (meta.contentLength > MAX_SIZE_BYTES) {
+  // Verify size against the per-request transcription limit. A larger file can
+  // never transcribe, so it must not be committed into a doomed job — the
+  // caller gets the re-encode path instead of a failed meeting later.
+  if (meta.contentLength > groqMaxFileBytes()) {
+    const limitMb = Math.round(groqMaxFileBytes() / (1024 * 1024));
     return NextResponse.json(
-      { ok: false, error: `Audio file exceeds the ${MAX_SIZE_BYTES / 1024 / 1024} MB limit.` },
+      {
+        ok: false,
+        error:
+          `Audio file is ${(meta.contentLength / (1024 * 1024)).toFixed(1)} MB — ` +
+          `over the ${limitMb} MB per-request transcription limit. ` +
+          `Re-encode to a smaller mono file (for example: ffmpeg -i input.m4a -ac 1 -b:a 64k output.mp3) ` +
+          `or split the recording into parts, then upload again.`,
+      },
       { status: 400 },
     );
   }

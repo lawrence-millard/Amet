@@ -17,9 +17,24 @@ const SUPPORTED_TYPES = [
   "audio/flac",
 ];
 const SUPPORTED_EXTS = ".mp3,.m4a,.wav,.webm,.ogg,.flac";
-const MAX_SIZE_MB = 120;
+// Groq's per-request transcription cap (the free tier rejects larger files
+// with HTTP 413). Files over it are blocked here with a re-encode path rather
+// than being uploaded and failed later.
+const MAX_SIZE_MB = 25;
 
 type Mode = "upload" | "paste";
+type Stage = "creating" | "uploading" | "committing" | null;
+
+interface ApiErrorResponse {
+  ok?: boolean;
+  error?: string;
+}
+interface CreateMeetingResponse extends ApiErrorResponse {
+  meeting: { id: string };
+}
+interface UploadUrlResponse extends ApiErrorResponse {
+  uploadUrl: string;
+}
 
 const fieldClass =
   "mt-2 h-10 w-full rounded-md border border-line-strong bg-surface px-3.5 text-ui text-ink transition-colors duration-150 ease-out-soft placeholder:text-ink-3 hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15";
@@ -34,7 +49,11 @@ export default function UploadPage() {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [stage, setStage] = useState<Stage>(null);
   const [progress, setProgress] = useState(0);
+  // A meeting whose audio upload failed stays in 'awaiting_upload'; the next
+  // submit resumes it with a fresh presigned URL instead of creating a twin.
+  const [resumeId, setResumeId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const resetError = useCallback(() => setError(null), []);
@@ -47,7 +66,12 @@ export default function UploadPage() {
       return;
     }
     if (f.size > MAX_SIZE_MB * 1024 * 1024) {
-      setError(`File too large. Maximum is ${MAX_SIZE_MB} MB.`);
+      setError(
+        `This file is ${(f.size / (1024 * 1024)).toFixed(1)} MB — over the ` +
+          `${MAX_SIZE_MB} MB per-request transcription limit. Re-encode to a ` +
+          `smaller mono file (for example: ffmpeg -i input.m4a -ac 1 -b:a 64k output.mp3) ` +
+          `or split the recording into parts, then upload again.`,
+      );
       return;
     }
 
@@ -71,13 +95,56 @@ export default function UploadPage() {
   const removeFile = () => {
     setFile(null);
     setError(null);
+    setResumeId(null);
     if (fileRef.current) fileRef.current.value = "";
   };
+
+  /** PUT the file to a presigned URL, surfacing network/CORS failures. */
+  const uploadToPresignedUrl = (url: string, f: File) =>
+    new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.upload.addEventListener("progress", (evt) => {
+        if (evt.lengthComputable) {
+          setProgress(Math.round((evt.loaded / evt.total) * 100));
+        }
+      });
+      xhr.addEventListener("load", () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(
+            new Error(
+              `Storage rejected the upload (HTTP ${xhr.status}). Your recording is still here — press Try again.`,
+            ),
+          );
+        }
+      });
+      xhr.addEventListener("error", () =>
+        reject(
+          new Error(
+            "The upload was blocked before it reached storage — usually a lost connection, a browser extension, or a cross-origin (CORS) restriction. Your recording is not lost: press Try again to retry.",
+          ),
+        ),
+      );
+      xhr.addEventListener("abort", () =>
+        reject(new Error("The upload was cancelled.")),
+      );
+      xhr.addEventListener("timeout", () =>
+        reject(
+          new Error(
+            "The upload timed out before finishing. Press Try again to retry.",
+          ),
+        ),
+      );
+      xhr.open("PUT", url);
+      xhr.setRequestHeader("Content-Type", f.type);
+      xhr.send(f);
+    });
 
   const handleSubmit = async () => {
     setError(null);
 
-    if (!title.trim()) {
+    if (!title.trim() && !resumeId) {
       setError("Please enter a meeting title.");
       return;
     }
@@ -93,94 +160,133 @@ export default function UploadPage() {
     }
 
     setUploading(true);
+    let meetingId: string | null = resumeId;
 
     try {
-      // Step 1: Create meeting + get upload URL
-      const body: Record<string, unknown> = {
-        title: title.trim(),
-        sourceType: mode,
-        language,
-      };
-
+      // Step 1: Create meeting + get upload URL. When a previous attempt
+      // created the meeting but the upload failed, resume that same meeting
+      // with a fresh presigned URL instead of creating an orphan.
       if (mode === "paste") {
-        body.pastedTranscript = pastedText.trim();
-      } else if (file) {
-        body.contentType = file.type;
-        body.size = file.size;
-      }
-
-      const res = await fetch("/api/meetings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-
-      if (!res.ok || !data.ok) {
-        setError(data.error ?? "Failed to create meeting.");
-        setUploading(false);
-        return;
-      }
-
-      const meetingId = data.meeting.id;
-
-      // Step 2: Upload audio directly to R2 if this is an upload
-      // Skip when uploadUrl is a fake URL (development with fake services).
-      if (mode === "upload" && data.uploadUrl && file) {
-        if (data.uploadUrl.startsWith("http")) {
-          const xhr = new XMLHttpRequest();
-          await new Promise<void>((resolve, reject) => {
-            xhr.upload.addEventListener("progress", (evt) => {
-              if (evt.lengthComputable) {
-                setProgress(Math.round((evt.loaded / evt.total) * 100));
-              }
-            });
-            xhr.addEventListener("load", () => {
-              if (xhr.status >= 200 && xhr.status < 300) resolve();
-              else reject(new Error(`Upload failed: ${xhr.status}`));
-            });
-            xhr.addEventListener("error", () =>
-              reject(new Error("Network error during upload.")),
-            );
-            xhr.open("PUT", data.uploadUrl);
-            xhr.setRequestHeader("Content-Type", file.type);
-            xhr.send(file);
-          });
-        }
-        // fake-upload:// URLs skip the upload step (fake storage)
-      }
-
-      // Step 3: Commit the upload — tells the server the audio is fully uploaded
-      // and ready for transcription. Skip for fake-upload URLs (dev/test mode)
-      // and paste meetings (already committed at creation).
-      if (mode === "upload" && data.uploadUrl?.startsWith("http")) {
-        const commitRes = await fetch(`/api/meetings/${meetingId}/commit`, {
+        setStage("creating");
+        const body: Record<string, unknown> = {
+          title: title.trim(),
+          sourceType: mode,
+          language,
+          pastedTranscript: pastedText.trim(),
+        };
+        const res = await fetch("/api/meetings", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
         });
-        const commitData = await commitRes.json();
-        if (!commitRes.ok || !commitData.ok) {
-          setError(commitData.error ?? "Failed to commit upload.");
-          setUploading(false);
-          return;
+        const data = await readJson<CreateMeetingResponse>(res);
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error ?? "Failed to create meeting.");
+        }
+        meetingId = data.meeting.id;
+      } else if (file) {
+        setStage("creating");
+        let uploadUrl: string | null = null;
+
+        if (meetingId) {
+          // Resume: ask for a fresh presigned URL for the same meeting.
+          const res = await fetch(`/api/meetings/${meetingId}/upload-url`, {
+            method: "POST",
+          });
+          const data = await readJson<UploadUrlResponse>(res);
+          if (res.status === 409) {
+            // The audio is already up (e.g. the earlier attempt committed
+            // after all) — the meeting page shows the honest state.
+            setResumeId(null);
+            router.push(`/app/meetings/${meetingId}`);
+            return;
+          }
+          if (!res.ok || !data?.ok) {
+            throw new Error(
+              data?.error ?? "Could not get an upload link for the stored meeting.",
+            );
+          }
+          uploadUrl = data.uploadUrl;
+        } else {
+          const body: Record<string, unknown> = {
+            title: title.trim(),
+            sourceType: "upload",
+            language,
+            contentType: file.type,
+            size: file.size,
+          };
+          const res = await fetch("/api/meetings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const data = await readJson<CreateMeetingResponse & { uploadUrl: string | null }>(res);
+          if (!res.ok || !data?.ok) {
+            throw new Error(data?.error ?? "Failed to create meeting.");
+          }
+          meetingId = data.meeting.id;
+          uploadUrl = data.uploadUrl;
+        }
+
+        // Step 2: Upload audio directly to R2. Skip when uploadUrl is a fake
+        // URL (development with fake services).
+        if (uploadUrl?.startsWith("http")) {
+          setStage("uploading");
+          setProgress(0);
+          await uploadToPresignedUrl(uploadUrl, file);
+        }
+
+        // Step 3: Commit the upload — tells the server the audio is fully
+        // uploaded and ready for transcription. Skip for fake-upload URLs
+        // (dev/test mode).
+        if (uploadUrl?.startsWith("http")) {
+          setStage("committing");
+          const commitRes = await fetch(`/api/meetings/${meetingId}/commit`, {
+            method: "POST",
+          });
+          const commitData = await readJson<ApiErrorResponse>(commitRes);
+          if (!commitRes.ok || !commitData?.ok) {
+            throw new Error(commitData?.error ?? "Failed to commit upload.");
+          }
         }
       }
 
+      // Success: the meeting is no longer resumable here.
+      setResumeId(null);
       router.push(`/app/meetings/${meetingId}`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong.",
       );
+      // Keep the created meeting for resume: the next submit reuses it.
+      if (mode === "upload" && meetingId) setResumeId(meetingId);
       setUploading(false);
+      setStage(null);
+      return;
     }
   };
 
+  async function readJson<T>(res: Response): Promise<T | null> {
+    try {
+      return (await res.json()) as T;
+    } catch {
+      // A server error page or an empty body must not surface as a cryptic
+      // "Unexpected token" — the caller shows its own message.
+      return null;
+    }
+  }
+
   const submitLabel = uploading
-    ? mode === "upload"
-      ? "Uploading…"
-      : "Processing…"
-    : mode === "upload"
-      ? "Upload meeting"
-      : "Process transcript";
+    ? stage === "uploading"
+      ? `Uploading… ${progress}%`
+      : stage === "committing"
+        ? "Finishing up…"
+        : "Working…"
+    : resumeId
+      ? "Try again"
+      : mode === "upload"
+        ? "Upload meeting"
+        : "Process transcript";
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
@@ -420,8 +526,8 @@ export default function UploadPage() {
         )}
 
         {error && (
-          <p className="flex items-center gap-1.5 text-meta text-danger" role="alert">
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <p className="flex items-start gap-1.5 text-meta text-danger" role="alert">
+            <svg className="mt-0.5 shrink-0" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
               <circle cx="6" cy="6" r="5.25" stroke="currentColor" strokeWidth="1.25" />
               <path
                 d="M6 3.4v3.1M6 8.3v.2"
@@ -434,7 +540,7 @@ export default function UploadPage() {
           </p>
         )}
 
-        {uploading && mode === "upload" && (
+        {uploading && mode === "upload" && stage === "uploading" && (
           <div>
             <div className="flex items-center justify-between text-ui-sm text-ink-2">
               <span>Uploading…</span>
