@@ -6,6 +6,7 @@ import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useEffect, useState, useCallback, useRef } from "react";
 
+import { AppState } from "@/components/AppState";
 import { FirstRunGuide } from "@/components/FirstRunGuide";
 import { StatusBadge } from "@/components/StatusBadge";
 import { createRequestGate } from "@/lib/request-gate";
@@ -134,16 +135,30 @@ export default function DashboardPage() {
 
   if (!isLoaded) {
     return (
-      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
-        <p className="text-ui text-ink-2">Loading…</p>
+      <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
+        <AppState
+          variant="loading"
+          title="Loading your meetings"
+          description="Getting your meeting archive ready."
+        />
       </div>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
-        <p className="text-ui text-ink-2">Sign in to view your meetings.</p>
+      <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
+        <AppState
+          title="Sign in to view your meetings"
+          description="Your transcripts, summaries, and action items are private to your account."
+        >
+          <Link
+            href="/sign-in"
+            className="inline-flex h-10 items-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on no-underline transition-colors hover:bg-accent-strong"
+          >
+            Sign in
+          </Link>
+        </AppState>
       </div>
     );
   }
@@ -331,7 +346,11 @@ export default function DashboardPage() {
         {searchResults === null && (
           <>
             {loading ? (
-              <p className="text-ui text-ink-2">Loading…</p>
+              <AppState
+                variant="loading"
+                title="Loading your meetings"
+                description="This should only take a moment."
+              />
             ) : meetingsError ? (
               <RequestError
                 message="Couldn’t load your meetings. Check your connection and try again."

@@ -5,6 +5,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AppState } from "@/components/AppState";
 import { MeetingNextSteps } from "@/components/MeetingNextSteps";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -309,22 +310,43 @@ export default function MeetingDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
-        <p className="text-ui text-ink-2">Loading…</p>
+      <div className="mx-auto max-w-reading px-6 py-10 sm:py-12">
+        <AppState
+          variant="loading"
+          title="Loading your meeting"
+          description="Getting the transcript, summary, and action items ready."
+        />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
-        <p className="text-ui text-ink-2">{error ?? "Meeting not found."}</p>
-        <button
-          onClick={() => router.push("/app")}
-          className="mt-4 text-ui-sm font-medium text-accent transition-colors duration-150 ease-out-soft hover:text-accent-strong cursor-pointer"
+      <div className="mx-auto max-w-reading px-6 py-10 sm:py-12">
+        <AppState
+          variant="error"
+          title={error ?? "Meeting not found."}
+          description="Try loading it again, or return to your meeting archive."
         >
-          All meetings
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              void fetchData();
+            }}
+            className="inline-flex h-10 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors hover:bg-danger-soft"
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/app")}
+            className="inline-flex h-10 items-center rounded-md px-4 text-ui font-medium text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+          >
+            All meetings
+          </button>
+        </AppState>
       </div>
     );
   }
@@ -369,9 +391,9 @@ export default function MeetingDetailPage() {
         </button>
 
         {/* Title and meta row */}
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
-            <h1 className="mt-3 text-h1 font-semibold tracking-tight text-ink">
+            <h1 className="mt-3 break-words text-h1 font-semibold tracking-tight text-ink">
               {meeting.title}
             </h1>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-ink-2">
@@ -399,37 +421,35 @@ export default function MeetingDetailPage() {
           </div>
 
           {/* Action buttons */}
-          <div className="flex items-center gap-2 pt-3">
+          <div className="flex w-full flex-wrap items-center gap-2 pt-1 sm:w-auto sm:shrink-0 sm:pt-3">
             {/* Export */}
-            <div className="relative group">
-              <button
-                type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
-                onClick={() => handleExport("md")}
-              >
+            <details className="relative">
+              <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden">
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M7 1.5v8M3.5 6 7 9.5 10.5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   <path d="M1.5 10.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
                 Export
-              </button>
-              <div className="pointer-events-none absolute right-0 top-full z-10 pt-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+              </summary>
+              <div className="absolute left-0 top-full z-10 min-w-40 pt-1 sm:left-auto sm:right-0">
                 <div className="rounded-lg border border-line bg-surface px-1 py-1 shadow-raised">
                   <button
+                    type="button"
                     onClick={() => handleExport("md")}
-                    className="block w-full rounded-md px-3 py-1.5 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
                   >
                     Markdown (.md)
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleExport("pdf")}
-                    className="block w-full rounded-md px-3 py-1.5 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
                   >
                     PDF (.pdf)
                   </button>
                 </div>
               </div>
-            </div>
+            </details>
 
             {/* Delete */}
             {!confirmDelete ? (
@@ -592,7 +612,7 @@ export default function MeetingDetailPage() {
                   tabIndex={tab === t.key ? 0 : -1}
                   onClick={() => activateTab(t.key)}
                   onKeyDown={(e) => handleTabKeyDown(e, i)}
-                  className={`-mb-px flex items-center gap-1.5 border-b-2 px-3.5 pb-3 pt-2 text-ui font-medium transition-colors duration-150 ease-out-soft cursor-pointer ${
+                  className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pb-3 pt-2 text-ui font-medium sm:px-3.5 transition-colors duration-150 ease-out-soft cursor-pointer ${
                     tab === t.key
                       ? "border-accent text-ink"
                       : "border-transparent text-ink-2 hover:text-ink"
@@ -625,7 +645,7 @@ export default function MeetingDetailPage() {
                           setTab("ask");
                           window.setTimeout(() => askInputRef.current?.focus(), 0);
                         }}
-                        onSearch={() => router.push("/app?focus=search=1")}
+                        onSearch={() => router.push("/app?focus=search")}
                         onActions={() => setTab("actions")}
                       />
                     )}
@@ -843,20 +863,20 @@ export default function MeetingDetailPage() {
                 </p>
 
                 <form onSubmit={handleAsk} className="mt-4">
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       ref={askInputRef}
                       type="text"
                       value={askQuestion}
                       onChange={(e) => setAskQuestion(e.target.value)}
                       placeholder="What was decided about the Q4 roadmap?"
-                      className="h-11 flex-1 rounded-md border border-line-strong bg-surface px-4 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                      className="h-11 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-4 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
                       disabled={askLoading}
                     />
                     <button
                       type="submit"
                       disabled={askLoading || !askQuestion.trim()}
-                      className="inline-flex h-11 items-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                      className="inline-flex h-11 items-center justify-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
                     >
                       {askLoading ? (
                         <span className="flex items-center gap-2">

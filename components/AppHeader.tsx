@@ -13,19 +13,19 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-app items-center justify-between px-6 lg:px-10">
+      <div className="mx-auto flex h-14 max-w-app items-center justify-between px-4 sm:px-6 lg:px-10">
         <Link
           href="/app"
-          className="font-display text-body text-ink no-underline"
+          className="inline-flex h-9 items-center rounded-md px-1 font-display text-body text-ink no-underline"
         >
           Amet<span className="text-accent">.</span>
         </Link>
 
         {isSignedIn ? (
-          <nav aria-label="App" className="flex items-center gap-5">
+          <nav aria-label="App" className="flex items-center gap-1 sm:gap-4">
             <Link
               href="/app"
-              className={`text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
+              className={`inline-flex h-9 items-center rounded-md px-2 text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
                 pathname === "/app"
                   ? "text-accent-strong"
                   : "text-ink-2 hover:text-ink"
@@ -35,7 +35,7 @@ export function AppHeader() {
             </Link>
             <Link
               href="/app/upload"
-              className={`text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
+              className={`inline-flex h-9 items-center rounded-md px-2 text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
                 pathname === "/app/upload"
                   ? "text-accent-strong"
                   : "text-ink-2 hover:text-ink"
@@ -45,7 +45,7 @@ export function AppHeader() {
             </Link>
             <Link
               href="/app/settings"
-              className={`text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
+              className={`inline-flex h-9 items-center rounded-md px-2 text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
                 pathname.startsWith("/app/settings")
                   ? "text-accent-strong"
                   : "text-ink-2 hover:text-ink"

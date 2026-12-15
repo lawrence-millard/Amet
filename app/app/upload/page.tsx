@@ -596,18 +596,21 @@ export default function UploadPage() {
         )}
 
         {error && (
-          <p className="flex items-start gap-1.5 text-meta text-danger" role="alert">
-            <svg className="mt-0.5 shrink-0" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-              <circle cx="6" cy="6" r="5.25" stroke="currentColor" strokeWidth="1.25" />
+          <div
+            className="flex items-start gap-3 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-ui-sm leading-relaxed text-danger"
+            role="alert"
+          >
+            <svg className="mt-1 shrink-0" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.25" />
               <path
-                d="M6 3.4v3.1M6 8.3v.2"
+                d="M7 4v3.5M7 9.7v.2"
                 stroke="currentColor"
                 strokeWidth="1.25"
                 strokeLinecap="round"
               />
             </svg>
-            {error}
-          </p>
+            <p>{error}</p>
+          </div>
         )}
 
         {uploading && mode === "upload" && stage === "uploading" && (

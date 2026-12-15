@@ -5,7 +5,9 @@
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import Link from "next/link";
 
+import { AppState } from "@/components/AppState";
 import { completeAccountDeletion } from "./deletion";
 
 export default function SettingsPage() {
@@ -42,16 +44,30 @@ export default function SettingsPage() {
 
   if (!isLoaded) {
     return (
-      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
-        <p className="text-ui text-ink-2">Loading…</p>
+      <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
+        <AppState
+          variant="loading"
+          title="Loading your settings"
+          description="Getting your account details ready."
+        />
       </div>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
-        <p className="text-ui text-ink-2">Sign in to view settings.</p>
+      <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
+        <AppState
+          title="Sign in to view settings"
+          description="Account settings are available after you sign in."
+        >
+          <Link
+            href="/sign-in"
+            className="inline-flex h-10 items-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on no-underline transition-colors hover:bg-accent-strong"
+          >
+            Sign in
+          </Link>
+        </AppState>
       </div>
     );
   }
