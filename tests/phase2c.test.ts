@@ -292,6 +292,8 @@ test("delete: storage failure preserves database rows for retry", async () => {
   await db.insert(schema.transcriptSegments).values({
     meetingId: mId, segmentIndex: 0, startTimeSeconds: 0, endTimeSeconds: 1, text: "Keep on failure",
   });
+  await db.insert(schema.processingJobs).values({ meetingId: mId, jobType: "transcription", status: "pending" });
+  await db.insert(schema.processingJobs).values({ meetingId: mId, jobType: "summary", status: "running" });
 
   const store = fakeStorage();
   await store.put(audioKey, Buffer.from("fake-audio"), "audio/mp3");
@@ -308,8 +310,16 @@ test("delete: storage failure preserves database rows for retry", async () => {
     const segments = await db.query.transcriptSegments.findMany({
       where: eq(schema.transcriptSegments.meetingId, mId),
     });
+    const jobs = await db.query.processingJobs.findMany({
+      where: eq(schema.processingJobs.meetingId, mId),
+    });
     assert.ok(meeting, "meeting must remain retryable");
     assert.equal(segments.length, 1, "text must not be purged when audio deletion fails");
+    assert.deepEqual(
+      jobs.map((job) => job.status).sort(),
+      ["pending", "running"],
+      "storage failure must not strand active jobs as cancelled",
+    );
     assert.equal(store.has(audioKey), true);
   } finally {
     await cleanup(mId, user.id);

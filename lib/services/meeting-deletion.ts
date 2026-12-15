@@ -24,16 +24,6 @@ export async function hardDeleteMeeting({
   userId: string;
   audioR2Key: string | null;
 }): Promise<void> {
-  await db
-    .update(schema.processingJobs)
-    .set({ ...cancellation, completedAt: new Date(), updatedAt: new Date() })
-    .where(
-      and(
-        eq(schema.processingJobs.meetingId, meetingId),
-        inArray(schema.processingJobs.status, ["pending", "running"]),
-      ),
-    );
-
   if (audioR2Key) {
     try {
       await storage().delete(audioR2Key);
@@ -43,6 +33,15 @@ export async function hardDeleteMeeting({
   }
 
   await db.transaction(async (tx) => {
+    // Foreign-key checks take a key-share lock on this row, so holding the
+    // update lock prevents a late Q&A insert from rolling back the purge.
+    const [locked] = await tx
+      .select({ id: schema.meetings.id })
+      .from(schema.meetings)
+      .where(and(eq(schema.meetings.id, meetingId), eq(schema.meetings.userId, userId)))
+      .for("update");
+    if (!locked) throw new Error("Meeting not found during deletion");
+
     await tx
       .update(schema.processingJobs)
       .set({ ...cancellation, completedAt: new Date(), updatedAt: new Date() })
