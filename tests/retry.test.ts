@@ -1,11 +1,12 @@
 // ─── Recoverable-meeting tests: retry resets and fresh upload URLs ──────────
 //
 // Run: npx tsx --test tests/retry.test.ts
-// DATABASE_URL with migrations applied is required; the tests run against
-// fake services and never touch real storage or APIs.
+// DATABASE_URL with migrations applied enables the database cases; without it
+// they skip. Fake services keep storage and external APIs hermetic.
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { skipDb } from "./db-env.ts";
 
 process.env.FAKE_SERVICES = "true";
 // Keeps the in-process worker loop off, so the pool can idle out and the
@@ -66,9 +67,6 @@ async function cleanup({ userId, meetingId }: Fixtures): Promise<void> {
   await db.delete(schema.meetings).where(eq(schema.meetings.id, meetingId));
   await db.delete(schema.users).where(eq(schema.users.id, userId));
 }
-
-const connectionString = process.env.DATABASE_URL;
-const skipDb = !connectionString;
 
 test("retry: a failed job gets a fresh attempt budget and the meeting recovers", { skip: skipDb }, async () => {
   const { db, schema } = await import("../db/index.ts");
