@@ -92,10 +92,17 @@ to the signed-in user; accessing another user's meeting returns 404.
 ## Processing pipeline
 
 1. **Upload**: Browser uploads audio directly to R2 via pre-signed URL
-2. **Transcription**: AssemblyAI transcribes with speaker diarisation
-3. **Summary**: Anthropic Claude generates structured summary (key points,
-   decisions, next steps) plus action items with owner hints
+2. **Transcription**: local faster-whisper with offline diarisation, or Groq's
+   Whisper API when `TRANSCRIBER=groq` (one honest `Speaker 1` label, since Groq
+   reports no speakers)
+3. **Summary**: an OpenRouter model generates the structured summary (key
+   points, decisions, next steps) plus action items with owner hints
 4. **Action items**: Toggle done, edit description or owner
+
+Jobs run from the in-process worker in development. On Vercel the process does
+not stay alive, so `GET /api/cron/process` (bearer `CRON_SECRET`) drains the
+queue instead. See [docs/deploy-vercel.md](docs/deploy-vercel.md) for the Neon,
+R2, Groq and Vercel steps.
 
 Failed jobs retry automatically with exponential backoff (up to 3 attempts).
 Failed meetings show a retry button.
@@ -141,6 +148,13 @@ pnpm test:waitlist
 # Rate limits and diarisation (no database needed)
 pnpm test:ratelimit
 pnpm test:diarisation
+
+# Groq transcription and cron drain (mock HTTP; the database cases need DATABASE_URL)
+pnpm test:groq
+pnpm test:cron
+
+# Everything, serialised so the worker of one suite cannot claim another's jobs
+pnpm test:all
 
 # Unit tests only
 pnpm test:unit

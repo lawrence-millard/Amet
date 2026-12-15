@@ -9,6 +9,11 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
+import { clearBudget, startBudget } from "@/lib/services/budget";
+import { runJobForMeeting } from "@/lib/services/jobs";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_SIZE_BYTES = 120 * 1024 * 1024; // 120 MB
 
@@ -127,6 +132,27 @@ export async function POST(
     );
   }
 
+  // Optional fallback for platforms without a frequent cron: run one job for
+  // this meeting before answering. Bounded by the function duration; whatever is
+  // left waits for the next drain, and a stalled run is reclaimed by the claim.
+  let inline: { jobType: string; status: string } | null = null;
+  if (process.env.INLINE_FIRST_JOB === "true") {
+    // 45 s of the 60 s limit: the Groq request shrinks to what is left, so the
+    // outcome is always persisted.
+    startBudget(45_000);
+    try {
+      const run = await runJobForMeeting(id);
+      if (run) inline = { jobType: run.jobType, status: run.status };
+    } catch (error) {
+      console.error(
+        "[commit] inline processing failed:",
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      clearBudget();
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     meeting: {
@@ -134,5 +160,6 @@ export async function POST(
       title: meeting.title,
       status: "uploaded",
     },
+    inline,
   });
 }
