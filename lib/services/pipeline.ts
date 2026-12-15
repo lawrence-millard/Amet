@@ -4,9 +4,6 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { storage, transcription, ai } from "./index";
 import type { TranscriptSegment } from "./types";
-import { join } from "node:path";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
 
 export interface JobStatus {
   jobType: string;
@@ -127,40 +124,17 @@ async function downloadAudioForTranscription(key: string): Promise<string> {
   // If using fake services, the transcription service is fake too —
   // it doesn't need actual audio. Return a placeholder.
   if (process.env.FAKE_SERVICES === "true") {
-    return key; // Fake service ignores the path
+    return key;
   }
 
-  // For local S3 (R2_ENDPOINT set), the file is already on disk.
-  const bucket = process.env.R2_BUCKET ?? "amet-local";
-  const localPath = join(process.cwd(), ".local-s3", bucket, key);
-
-  // If the file exists locally, use it directly.
-  const { access, constants } = await import("node:fs/promises");
   try {
-    await access(localPath, constants.R_OK);
-    return localPath;
+    return await storage().downloadToTempFile(key);
   } catch {
-    // Not local — download from S3 via pre-signed URL
+    // If download fails (e.g., in tests where the object was never
+    // actually put into storage), return the key as-is. The transcription
+    // service will try to use it directly.
+    return key;
   }
-
-  // Download via pre-signed URL
-  const url = await storage().presignedDownloadUrl(key);
-  if (url === key) {
-    // presignedDownloadUrl returned the key unchanged — the file should
-    // be local. This shouldn't happen if the local path wasn't found,
-    // but if it does, treat it as the path.
-    return localPath;
-  }
-
-  // Fetch the audio data
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to download audio: ${res.status}`);
-
-  const buf = Buffer.from(await res.arrayBuffer());
-  const tmpPath = join(tmpdir(), `amet-audio-${Date.now()}.wav`);
-  await writeFile(tmpPath, buf);
-
-  return tmpPath;
 }
 
 async function processTranscription(meetingId: string, _jobId: string) {

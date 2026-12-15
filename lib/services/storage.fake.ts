@@ -1,5 +1,8 @@
 // ─── Fake storage service — stores files in memory for tests ─────────────────
 
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import type { StorageService } from "./types";
 
 export class FakeStorageService implements StorageService {
@@ -21,6 +24,17 @@ export class FakeStorageService implements StorageService {
   async presignedDownloadUrl(key: string): Promise<string> {
     if (!this.store.has(key)) throw new Error(`Key not found: ${key}`);
     return `fake-download://${key}`;
+  }
+
+  async downloadToTempFile(key: string): Promise<string> {
+    // In remote mode, the fake storage acts like real remote storage —
+    // the file isn't on disk locally. Write the stored buffer to a temp file.
+    const obj = this.store.get(key);
+    if (!obj) throw new Error(`Key not found: ${key}`);
+
+    const tmpPath = join(tmpdir(), `amet-fake-audio-${Date.now()}.wav`);
+    await writeFile(tmpPath, obj.contents);
+    return tmpPath;
   }
 
   /** Direct access for tests — bypass pre-signed URLs. */

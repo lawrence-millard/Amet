@@ -43,6 +43,16 @@ export function AppHeader() {
             >
               Upload
             </Link>
+            <Link
+              href="/app/settings"
+              className={`text-ui font-medium no-underline transition-colors duration-150 ease-out-soft ${
+                pathname.startsWith("/app/settings")
+                  ? "text-accent-strong"
+                  : "text-ink-2 hover:text-ink"
+              }`}
+            >
+              Settings
+            </Link>
             <UserButton
               appearance={{
                 elements: {

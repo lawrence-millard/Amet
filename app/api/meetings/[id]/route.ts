@@ -1,9 +1,10 @@
-// ─── GET /api/meetings/[id] — get one meeting with all related data ─────────
+// ─── GET /api/meetings/[id] — get one meeting; DELETE — soft-delete ─────────
 
 import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { storage } from "@/lib/services";
 
 export async function GET(
   _request: Request,
@@ -90,4 +91,77 @@ export async function GET(
       done: a.done,
     })),
   });
+}
+
+// ─── DELETE /api/meetings/:id — soft-delete a meeting ────────────────────────
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { dbId } = await requireUser();
+  const { id } = await params;
+
+  const meeting = await db.query.meetings.findFirst({
+    where: and(
+      eq(schema.meetings.id, id),
+      eq(schema.meetings.userId, dbId),
+      isNull(schema.meetings.deletedAt),
+    ),
+  });
+
+  if (!meeting) {
+    return NextResponse.json(
+      { ok: false, error: "Meeting not found." },
+      { status: 404 },
+    );
+  }
+
+  // Cancel queued/running jobs
+  await db
+    .update(schema.processingJobs)
+    .set({
+      status: "failed",
+      lastError: "Meeting deleted",
+      completedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.processingJobs.meetingId, id),
+        eq(schema.processingJobs.status, "pending"),
+      ),
+    );
+
+  await db
+    .update(schema.processingJobs)
+    .set({
+      status: "failed",
+      lastError: "Meeting deleted",
+      completedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.processingJobs.meetingId, id),
+        eq(schema.processingJobs.status, "running"),
+      ),
+    );
+
+  // Remove audio from storage
+  if (meeting.audioR2Key) {
+    try {
+      await storage().delete(meeting.audioR2Key);
+    } catch {
+      // Non-fatal: audio may already be gone
+    }
+  }
+
+  // Soft-delete the meeting
+  await db
+    .update(schema.meetings)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
+    .where(eq(schema.meetings.id, id));
+
+  return NextResponse.json({ ok: true });
 }

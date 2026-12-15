@@ -1,10 +1,14 @@
 // ─── Cloudflare R2 storage via S3-compatible API ────────────────────────────
 
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { writeFile, access, constants } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import type { StorageService } from "./types";
 
 const UPLOAD_EXPIRY_SECONDS = 300; // 5 minutes
+const DOWNLOAD_EXPIRY_SECONDS = 3600; // 1 hour
 
 function createS3Client(): S3Client {
   const accountId = process.env.R2_ACCOUNT_ID;
@@ -56,8 +60,44 @@ export class R2StorageService implements StorageService {
   }
 
   async presignedDownloadUrl(key: string): Promise<string> {
-    // Return the key for now — in production this would generate a pre-signed
-    // download URL, but for the MVP we serve audio through the API.
-    return key;
+    const command = new GetObjectCommand({
+      Bucket: bucket(),
+      Key: key,
+    });
+    return getSignedUrl(client(), command, {
+      expiresIn: DOWNLOAD_EXPIRY_SECONDS,
+    });
+  }
+
+  async downloadToTempFile(key: string): Promise<string> {
+    // Try local-S3 path first (local dev avoids network round-trip)
+    const bucketName = bucket();
+    const localPath = join(process.cwd(), ".local-s3", bucketName, key);
+
+    try {
+      await access(localPath, constants.R_OK);
+      return localPath;
+    } catch {
+      // Not local — download from S3
+    }
+
+    // Download via the S3 client
+    const response = await client().send(
+      new GetObjectCommand({ Bucket: bucketName, Key: key }),
+    );
+
+    if (!response.Body) {
+      throw new Error(`Empty body for key: ${key}`);
+    }
+
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+      chunks.push(chunk);
+    }
+    const buf = Buffer.concat(chunks);
+
+    const tmpPath = join(tmpdir(), `amet-audio-${Date.now()}.wav`);
+    await writeFile(tmpPath, buf);
+    return tmpPath;
   }
 }
