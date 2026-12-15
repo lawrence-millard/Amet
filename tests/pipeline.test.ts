@@ -17,6 +17,7 @@ import {
   transcription,
   ai,
   fakeStorage,
+  setTranscriptionService,
 } from "../lib/services/index.ts";
 import { processNextJob } from "../lib/services/pipeline.ts";
 
@@ -161,6 +162,72 @@ test("pipeline: upload → transcription → summary → action items", { skip: 
   assert.equal(toggled?.done, true, "Action item should be toggled done");
 
   await cleanup(mId, user.id);
+});
+
+test("transcription: deletes stored audio and its temp copy after segments persist", { skip: skipDb }, async () => {
+  enableFakeServices();
+  const previousFakeSetting = process.env.FAKE_SERVICES;
+  delete process.env.FAKE_SERVICES;
+
+  const user = await createUser(`clerk-audio-cleanup-${Date.now()}`);
+  const mId = crypto.randomUUID();
+  const audioKey = `users/${user.id}/meetings/${mId}/audio.mp3`;
+  const store = fakeStorage();
+  const fakeTranscriber = transcription();
+  const originalDelete = store.delete.bind(store);
+  let submittedPath = "";
+
+  await store.put(audioKey, Buffer.from("fake-audio"), "audio/mp3");
+  await db!.insert(schema.meetings).values({
+    id: mId,
+    userId: user.id,
+    title: "Audio cleanup",
+    sourceType: "upload",
+    audioR2Key: audioKey,
+    language: "en",
+    status: "uploaded",
+  });
+  await db!.insert(schema.processingJobs).values({
+    meetingId: mId,
+    jobType: "transcription",
+    status: "pending",
+  });
+
+  setTranscriptionService({
+    async submit(key, language) {
+      submittedPath = key;
+      return fakeTranscriber.submit(key, language);
+    },
+    poll: (externalId) => fakeTranscriber.poll(externalId),
+    cancel: (externalId) => fakeTranscriber.cancel(externalId),
+  });
+
+  store.delete = async (key) => {
+    const persisted = await db!.query.transcriptSegments.findMany({
+      where: eq(schema.transcriptSegments.meetingId, mId),
+    });
+    assert.ok(persisted.length > 0, "audio must remain until transcript segments are stored");
+    await originalDelete(key);
+  };
+
+  try {
+    const result = await processNextJob(mId);
+    assert.equal(result?.status, "completed");
+    assert.equal(store.has(audioKey), false, "R2 audio should be deleted after transcription");
+    assert.notEqual(submittedPath, audioKey, "the transcriber should receive a downloaded temp file");
+    assert.ok(submittedPath.includes("amet-fake-audio-"));
+
+    const { access } = await import("node:fs/promises");
+    await assert.rejects(access(submittedPath), "the downloaded temp copy should be unlinked");
+  } finally {
+    if (previousFakeSetting === undefined) delete process.env.FAKE_SERVICES;
+    else process.env.FAKE_SERVICES = previousFakeSetting;
+    if (submittedPath && submittedPath !== audioKey) {
+      const { unlink } = await import("node:fs/promises");
+      await unlink(submittedPath).catch(() => undefined);
+    }
+    await cleanup(mId, user.id);
+  }
 });
 
 test("auth scoping: other user's meeting returns nothing", { skip: skipDb }, async () => {
