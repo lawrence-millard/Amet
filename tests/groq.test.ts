@@ -141,6 +141,31 @@ test("groq: missing audio fails loudly rather than returning empty segments", as
   }
 });
 
+test("groq: the request timeout shrinks to the invocation budget", async () => {
+  const { resolveTimeoutMs } = await import("../lib/services/transcription.groq.ts");
+  const budget = await import("../lib/services/budget.ts");
+
+  try {
+    budget.clearBudget();
+    process.env.GROQ_TIMEOUT_MS = "120000";
+    assert.equal(resolveTimeoutMs(), 50_000, "never above the function limit");
+
+    budget.startBudget(20_000);
+    const shrunk = resolveTimeoutMs();
+    assert.ok(shrunk > 5_000 && shrunk <= 15_000, `expected 5-15s, got ${shrunk}`);
+
+    budget.startBudget(2_000);
+    assert.equal(resolveTimeoutMs(), 5_000, "floored so a call can still be attempted");
+
+    budget.clearBudget();
+    process.env.GROQ_TIMEOUT_MS = "";
+    assert.equal(resolveTimeoutMs(), 45_000, "unbudgeted default");
+  } finally {
+    budget.clearBudget();
+    delete process.env.GROQ_TIMEOUT_MS;
+  }
+});
+
 // ─── Database-backed: a Groq failure leaves a retryable job ─────────────────
 
 const connectionString = process.env.DATABASE_URL;

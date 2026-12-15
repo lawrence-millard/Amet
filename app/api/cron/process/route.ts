@@ -4,6 +4,7 @@
 // Bearer $CRON_SECRET". Each invocation claims and processes a small number of
 // jobs, then exits; nothing is kept alive between invocations.
 
+import { hasBudgetFor, startBudget } from "@/lib/services/budget";
 import { runNextJob, type JobRun } from "@/lib/services/jobs";
 
 export const runtime = "nodejs";
@@ -14,10 +15,13 @@ export const maxDuration = 60;
 export const MAX_JOBS_PER_INVOCATION = 3;
 
 /**
- * Stop claiming new jobs after this much elapsed time, so a slow job is never
- * started with too little time left to record its outcome before maxDuration.
+ * Work budget inside the 60 s function limit. Long calls (the Groq request)
+ * shrink to whatever is left, so a late job still records its outcome.
  */
 const INVOCATION_BUDGET_MS = 45_000;
+
+/** Do not start another job with less than this left. */
+const MIN_TIME_TO_START_MS = 15_000;
 
 function isAuthorised(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -30,12 +34,13 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, error: "Unauthorised." }, { status: 401 });
   }
 
+  startBudget(INVOCATION_BUDGET_MS);
+
   const jobs: JobRun[] = [];
   const errors: string[] = [];
-  const startedAt = Date.now();
 
   for (let i = 0; i < MAX_JOBS_PER_INVOCATION; i++) {
-    if (Date.now() - startedAt > INVOCATION_BUDGET_MS) break;
+    if (!hasBudgetFor(MIN_TIME_TO_START_MS)) break;
 
     let run: JobRun | null;
     try {
