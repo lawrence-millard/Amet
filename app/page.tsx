@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -61,6 +63,7 @@ const faqs = [
     question: "What happens to my data?",
     answer:
       "Your transcripts, summaries, and action items stay in your account until you delete them. Deleting a meeting removes its data, and deleting your account removes everything. The full retention policy will be published with the first release, before any real recordings are collected.",
+    link: { href: "/privacy", label: "Read what we store, how long we keep it, and how deletion works" },
   },
   {
     question: "How much will it cost?",
@@ -314,6 +317,23 @@ export default function Home() {
                     <p className="mt-3 text-ui leading-relaxed text-ink-2">
                       {faq.answer}
                     </p>
+                    {faq.link && (
+                      <Link
+                        href={faq.link.href}
+                        className="mt-3 inline-flex items-center gap-1.5 text-ui font-medium text-accent-strong underline decoration-accent/40 underline-offset-4 transition-colors duration-150 ease-out-soft hover:decoration-accent"
+                      >
+                        {faq.link.label}
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                          <path
+                            d="M2.5 9.5L9.5 2.5M9.5 2.5H4M9.5 2.5V8"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </Link>
+                    )}
                   </details>
                 ))}
               </div>
