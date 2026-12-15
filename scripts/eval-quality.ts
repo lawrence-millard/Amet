@@ -33,7 +33,7 @@ function normalize(text: string): string {
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[^a-z0-9'"\s]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}'"\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

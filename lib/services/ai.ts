@@ -23,13 +23,15 @@ const NOT_FOUND_ANSWER =
   "The transcript does not contain an answer to this question.";
 
 /** Lowercase, strip punctuation/curly quotes, collapse whitespace so a quoted
- * snippet can be matched against segment text despite light reformatting. */
+ * snippet can be matched against segment text despite light reformatting.
+ * Unicode-aware: letters (including non-Latin scripts), combining marks, and
+ * digits are preserved so verbatim quotes in e.g. Japanese still match. */
 function normalizeForMatch(text: string): string {
   return text
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[^a-z0-9'"\s]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}'"\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

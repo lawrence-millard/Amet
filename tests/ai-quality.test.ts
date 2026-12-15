@@ -193,6 +193,45 @@ test("ask: an explicit not-found answer carries no citations", async () => {
   }
 });
 
+test("ask: verbatim citations in non-Latin scripts are accepted", async () => {
+  const jaSegments = [
+    { id: "00000000-0000-4000-8000-000000000001", text: "田中：来週の公開に向けた準備は完了です。価格は19ドルです。", speakerLabel: "田中", startTimeSeconds: 0 },
+    { id: "00000000-0000-4000-8000-000000000002", text: "Ava: Thanks Tanaka. We will announce it in the newsletter.", speakerLabel: "Ava", startTimeSeconds: 20 },
+  ];
+  const mock = installModel({
+    answer: "田中は来週の公開に向けた準備が完了したと言いました。",
+    answered: true,
+    citations: [
+      { segmentId: jaSegments[0].id, textSnippet: "来週の公開に向けた準備は完了です" },
+    ],
+  });
+  try {
+    const result = await service.ask(
+      jaSegments.map((s) => `[${s.speakerLabel} 0:00] ${s.text}`).join("\n"),
+      jaSegments,
+      "公開の準備はできていますか？",
+    );
+    assert.equal(result.answered, true, "non-Latin verbatim quote must be accepted");
+    assert.equal(result.citations.length, 1);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("summarize: non-Latin owner names are kept when they appear in the transcript", async () => {
+  const transcript = "[田中 0:10] 来週の公開に向けた準備は完了です。[Ava 0:20] Thanks.";
+  const mock = installModel({
+    headings: [{ heading: "Key Points", content: "x" }],
+    actionItems: [{ description: "公開の準備を完了する", ownerHint: "田中" }],
+  });
+  try {
+    const result = await service.summarize(transcript);
+    assert.equal(result.actionItems[0].ownerHint, "田中");
+  } finally {
+    mock.restore();
+  }
+});
+
 // ─── Pipeline: regenerating a summary must not duplicate action items ────────
 
 const connectionString = process.env.DATABASE_URL;
