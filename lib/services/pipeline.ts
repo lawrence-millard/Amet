@@ -1,9 +1,8 @@
 // ─── Processing pipeline — orchestrates transcription, summary, action items ──
 
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { storage, transcription, ai } from "./index";
-import type { TranscriptSegment } from "./types";
 
 export interface JobStatus {
   jobType: string;
@@ -12,65 +11,108 @@ export interface JobStatus {
   lastError?: string | null;
 }
 
-/** Process one pending job for a meeting. Returns the updated job status. */
-export async function processNextJob(
-  meetingId: string,
-): Promise<JobStatus | null> {
-  // Check if the meeting was deleted — if so, skip processing
+/**
+ * Claim the oldest pending job for a meeting atomically.
+ * Uses a conditional UPDATE that only succeeds if status is 'pending'.
+ * Returns the claimed job row, or null if no pending job exists.
+ */
+async function claimJob(meetingId: string) {
+  const rows = await db.execute(sql`
+    UPDATE processing_jobs
+    SET status = 'running', started_at = NOW(), updated_at = NOW()
+    WHERE id = (
+      SELECT id FROM processing_jobs
+      WHERE meeting_id = ${meetingId}::uuid AND status = 'pending'
+      ORDER BY created_at ASC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id, meeting_id, job_type, attempt, max_attempts
+  `);
+  if (!rows || rows.length === 0) return null;
+  const r = rows[0] as Record<string, unknown>;
+  return {
+    id: r.id as string,
+    meetingId: r.meeting_id as string,
+    jobType: r.job_type as string,
+    attempt: r.attempt as number,
+    maxAttempts: r.max_attempts as number,
+  };
+}
+
+/**
+ * Atomically claim any pending job across all meetings.
+ * Used by the background worker.
+ */
+async function claimAnyJob() {
+  const rows = await db.execute(sql`
+    UPDATE processing_jobs
+    SET status = 'running', started_at = NOW(), updated_at = NOW()
+    WHERE id = (
+      SELECT id FROM processing_jobs
+      WHERE status = 'pending'
+      ORDER BY created_at ASC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id, meeting_id, job_type, attempt, max_attempts
+  `);
+  if (!rows || rows.length === 0) return null;
+  const r = rows[0] as Record<string, unknown>;
+  return {
+    id: r.id as string,
+    meetingId: r.meeting_id as string,
+    jobType: r.job_type as string,
+    attempt: r.attempt as number,
+    maxAttempts: r.max_attempts as number,
+  };
+}
+
+/**
+ * Check whether the meeting is still active. Returns true if processing
+ * should proceed, false if the meeting was deleted or the job was cancelled.
+ */
+async function isMeetingActive(meetingId: string): Promise<boolean> {
   const meeting = await db.query.meetings.findFirst({
     where: (m, { eq }) => eq(m.id, meetingId),
   });
-  if (!meeting || meeting.deletedAt) {
-    // Meeting is gone or deleted: cancel pending/running jobs silently.
-    // Do NOT overwrite already-completed jobs.
-    await db
-      .update(schema.processingJobs)
-      .set({
-        status: "failed",
-        lastError: "Meeting deleted",
-        completedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(schema.processingJobs.meetingId, meetingId),
-          eq(schema.processingJobs.status, "pending"),
-        ),
-      );
-    await db
-      .update(schema.processingJobs)
-      .set({
-        status: "failed",
-        lastError: "Meeting deleted",
-        completedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(schema.processingJobs.meetingId, meetingId),
-          eq(schema.processingJobs.status, "running"),
-        ),
-      );
+  if (!meeting || meeting.deletedAt) return false;
+  return true;
+}
+
+/**
+ * Check whether a specific job is still in 'running' state.
+ * If someone cancelled it (set to 'cancelled' or 'failed'), we must stop.
+ */
+async function isJobRunning(jobId: string): Promise<boolean> {
+  const job = await db.query.processingJobs.findFirst({
+    where: (j, { eq }) => eq(j.id, jobId),
+  });
+  return job?.status === "running";
+}
+
+/** Process one pending job for a meeting. Returns the updated job status.
+ *  If `preClaimed` is provided, uses that already-claimed job instead of
+ *  atomically claiming one (used by the background worker). */
+export async function processNextJob(
+  meetingId: string,
+  preClaimed?: { id: string; jobType: string; attempt: number; maxAttempts: number },
+): Promise<JobStatus | null> {
+  // Check if the meeting is active
+  if (!(await isMeetingActive(meetingId))) {
+    // Cancel pending jobs silently
+    await db.execute(sql`
+      UPDATE processing_jobs
+      SET status = 'cancelled', last_error = 'Meeting deleted',
+          completed_at = NOW(), updated_at = NOW()
+      WHERE meeting_id = ${meetingId}::uuid AND status IN ('pending', 'running')
+    `);
     return null;
   }
-  const job = await db.query.processingJobs.findFirst({
-    where: (j, { eq, and }) =>
-      and(
-        eq(j.meetingId, meetingId),
-        eq(j.status, "pending"),
-      ),
-  });
 
+  // Use pre-claimed job or atomically claim one
+  const job = preClaimed ?? await claimJob(meetingId);
   if (!job) return null;
-
-  // Mark as running
-  await db
-    .update(schema.processingJobs)
-    .set({
-      status: "running",
-      startedAt: new Date(),
-    })
-    .where(eq(schema.processingJobs.id, job.id));
 
   // Update meeting to processing
   await db
@@ -93,11 +135,20 @@ export async function processNextJob(
         throw new Error(`Unknown job type: ${job.jobType}`);
     }
 
-    // Mark job as completed
+    // Only mark completed if the job is still running (not cancelled mid-flight)
+    if (!(await isJobRunning(job.id))) {
+      return {
+        jobType: job.jobType,
+        status: "cancelled",
+        attempt: job.attempt,
+      };
+    }
+
+    // Mark job as completed — only if still running
     await db
       .update(schema.processingJobs)
-      .set({ status: "completed", completedAt: new Date() })
-      .where(eq(schema.processingJobs.id, job.id));
+      .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")));
 
     return {
       jobType: job.jobType,
@@ -105,11 +156,20 @@ export async function processNextJob(
       attempt: job.attempt,
     };
   } catch (error) {
+    // Re-check if job was cancelled while we were processing
+    if (!(await isJobRunning(job.id))) {
+      return {
+        jobType: job.jobType,
+        status: "cancelled",
+        attempt: job.attempt,
+      };
+    }
+
     const errMsg = error instanceof Error ? error.message : String(error);
     const newAttempt = job.attempt + 1;
 
     if (newAttempt > job.maxAttempts) {
-      // Mark job as failed
+      // Mark job as failed — only if still running
       await db
         .update(schema.processingJobs)
         .set({
@@ -119,13 +179,15 @@ export async function processNextJob(
           completedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(schema.processingJobs.id, job.id));
+        .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")));
 
-      // Mark meeting as failed
-      await db
-        .update(schema.meetings)
-        .set({ status: "failed", updatedAt: new Date() })
-        .where(eq(schema.meetings.id, meetingId));
+      // Mark meeting as failed — only if not deleted
+      if (await isMeetingActive(meetingId)) {
+        await db
+          .update(schema.meetings)
+          .set({ status: "failed", updatedAt: new Date() })
+          .where(eq(schema.meetings.id, meetingId));
+      }
 
       return {
         jobType: job.jobType,
@@ -144,7 +206,7 @@ export async function processNextJob(
         lastError: errMsg,
         updatedAt: new Date(),
       })
-      .where(eq(schema.processingJobs.id, job.id));
+      .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")));
 
     return {
       jobType: job.jobType,
@@ -157,32 +219,35 @@ export async function processNextJob(
 
 /** Download audio from storage to a local temp file for Whisper. */
 async function downloadAudioForTranscription(key: string): Promise<string> {
-  // If using fake services, the transcription service is fake too —
-  // it doesn't need actual audio. Return a placeholder.
   if (process.env.FAKE_SERVICES === "true") {
     return key;
   }
-
   try {
     return await storage().downloadToTempFile(key);
   } catch {
-    // If download fails (e.g., in tests where the object was never
-    // actually put into storage), return the key as-is. The transcription
-    // service will try to use it directly.
     return key;
   }
 }
 
-async function processTranscription(meetingId: string, _jobId: string) {
-  void _jobId; // unused but kept for consistent handler signature
+/** Guard: throw if meeting is deleted or job is no longer running. */
+async function guardActive(meetingId: string, jobId: string): Promise<void> {
+  if (!(await isMeetingActive(meetingId))) {
+    throw new Error("Meeting deleted during processing");
+  }
+  if (!(await isJobRunning(jobId))) {
+    throw new Error("Job cancelled during processing");
+  }
+}
+
+async function processTranscription(meetingId: string, jobId: string) {
+  await guardActive(meetingId, jobId);
+
   const meeting = await db.query.meetings.findFirst({
     where: (m, { eq }) => eq(m.id, meetingId),
   });
-
   if (!meeting) throw new Error(`Meeting ${meetingId} not found`);
 
-  // For pasted transcripts, skip transcription (segments already materialized
-  // by the API route). AI jobs read from transcript_segments directly.
+  // For pasted transcripts, skip transcription
   if (meeting.sourceType === "paste" && meeting.pastedTranscript) {
     await db
       .update(schema.meetings)
@@ -191,22 +256,24 @@ async function processTranscription(meetingId: string, _jobId: string) {
     return;
   }
 
-  // Submit to transcription service with a local file path.
-  // Download audio from storage to a temp file first.
   const audioKey = meeting.audioR2Key ?? "";
   const localPath = await downloadAudioForTranscription(audioKey);
+
+  await guardActive(meetingId, jobId);
 
   const externalId = await transcription().submit(
     localPath,
     meeting.language ?? "en",
   );
 
-  // Wait for completion (in production, this would be Inngest-driven)
+  await guardActive(meetingId, jobId);
+
+  // Wait for completion
   let result = null;
-  // Try immediate poll first (Whisper is synchronous)
   result = await transcription().poll(externalId);
   if (!result) {
     for (let i = 0; i < 60; i++) {
+      await guardActive(meetingId, jobId);
       await new Promise((r) => setTimeout(r, 2000));
       result = await transcription().poll(externalId);
       if (result) break;
@@ -215,22 +282,39 @@ async function processTranscription(meetingId: string, _jobId: string) {
 
   if (!result) throw new Error("Transcription timed out");
 
-  // Delete existing segments (idempotent retry) then store new ones
+  await guardActive(meetingId, jobId);
+
+  // Delete existing segments and store new ones (idempotent)
   await db
     .delete(schema.transcriptSegments)
     .where(eq(schema.transcriptSegments.meetingId, meetingId));
 
+  await guardActive(meetingId, jobId);
+
   let idx = 0;
   for (const seg of result.segments) {
-    await db.insert(schema.transcriptSegments).values({
-      meetingId,
-      segmentIndex: idx++,
-      speakerLabel: seg.speakerLabel,
-      startTimeSeconds: seg.startTimeSeconds,
-      endTimeSeconds: seg.endTimeSeconds,
-      text: seg.text,
-    });
+    await guardActive(meetingId, jobId);
+    try {
+      await db.insert(schema.transcriptSegments).values({
+        meetingId,
+        segmentIndex: idx++,
+        speakerLabel: seg.speakerLabel,
+        startTimeSeconds: seg.startTimeSeconds,
+        endTimeSeconds: seg.endTimeSeconds,
+        text: seg.text,
+      });
+    } catch (err: unknown) {
+      // Unique violation on retry: skip duplicate segment
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("unique") || msg.includes("duplicate")) {
+        idx++;
+        continue;
+      }
+      throw err;
+    }
   }
+
+  await guardActive(meetingId, jobId);
 
   // Update meeting duration
   await db
@@ -243,9 +327,9 @@ async function processTranscription(meetingId: string, _jobId: string) {
     .where(eq(schema.meetings.id, meetingId));
 }
 
-async function processSummary(meetingId: string, _jobId: string) {
-  void _jobId;
-  // Get transcript text
+async function processSummary(meetingId: string, jobId: string) {
+  await guardActive(meetingId, jobId);
+
   const segments = await db.query.transcriptSegments.findMany({
     where: (s, { eq }) => eq(s.meetingId, meetingId),
     orderBy: (s, { asc }) => asc(s.segmentIndex),
@@ -258,7 +342,16 @@ async function processSummary(meetingId: string, _jobId: string) {
     )
     .join("\n");
 
+  if (!transcript.trim()) {
+    // No speech detected — fail the job gracefully
+    throw new Error("No speech detected in transcript");
+  }
+
+  await guardActive(meetingId, jobId);
+
   const result = await ai().summarize(transcript);
+
+  await guardActive(meetingId, jobId);
 
   // Upsert summary
   const existing = await db.query.summaries.findFirst({
@@ -284,9 +377,12 @@ async function processSummary(meetingId: string, _jobId: string) {
     });
   }
 
+  await guardActive(meetingId, jobId);
+
   // Store action items
   if (result.actionItems.length > 0) {
     for (const item of result.actionItems) {
+      await guardActive(meetingId, jobId);
       await db.insert(schema.actionItems).values({
         meetingId,
         description: item.description,
@@ -297,16 +393,14 @@ async function processSummary(meetingId: string, _jobId: string) {
   }
 }
 
-async function processActionItems(meetingId: string, _jobId: string) {
-  void _jobId;
-  // Action items are already created during the summary step.
-  // This job exists as a separate step for use when regenerating just actions.
+async function processActionItems(meetingId: string, jobId: string) {
+  await guardActive(meetingId, jobId);
+
   const meeting = await db.query.meetings.findFirst({
     where: (m, { eq }) => eq(m.id, meetingId),
   });
   if (!meeting) throw new Error(`Meeting ${meetingId} not found`);
 
-  // Get transcript text
   const segments = await db.query.transcriptSegments.findMany({
     where: (s, { eq }) => eq(s.meetingId, meetingId),
     orderBy: (s, { asc }) => asc(s.segmentIndex),
@@ -316,14 +410,25 @@ async function processActionItems(meetingId: string, _jobId: string) {
     .map((s) => `[${s.speakerLabel ?? "?"}] ${s.text}`)
     .join("\n");
 
+  if (!transcript.trim()) {
+    throw new Error("No speech detected in transcript");
+  }
+
+  await guardActive(meetingId, jobId);
+
   const result = await ai().summarize(transcript);
+
+  await guardActive(meetingId, jobId);
 
   // Replace existing action items
   await db
     .delete(schema.actionItems)
     .where(eq(schema.actionItems.meetingId, meetingId));
 
+  await guardActive(meetingId, jobId);
+
   for (const item of result.actionItems) {
+    await guardActive(meetingId, jobId);
     await db.insert(schema.actionItems).values({
       meetingId,
       description: item.description,
@@ -338,3 +443,6 @@ function formatTime(seconds: number): string {
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
+
+// Re-export claimAnyJob for the worker
+export { claimAnyJob };

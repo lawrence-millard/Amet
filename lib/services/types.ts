@@ -9,6 +9,8 @@ export interface StorageService {
   presignedDownloadUrl(key: string): Promise<string>;
   /** Download object to a local temp file, returning the path. */
   downloadToTempFile(key: string): Promise<string>;
+  /** Check if an object exists and return its metadata, or null if not found. */
+  head(key: string): Promise<{ contentLength: number; contentType: string } | null>;
 }
 
 export interface TranscriptSegment {

@@ -1,14 +1,25 @@
 // ─── GET /api/me — current user profile
-// ─── DELETE /api/me — delete account and all data ────────────────────────────
+// ─── DELETE /api/me — permanently delete account and all data ────────────────
 
 import { NextResponse } from "next/server";
-import { eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
 
 export async function GET() {
   const { dbId, email, name, clerkId } = await requireUser();
+
+  // If the user row is gone (retried after partial deletion), return 404
+  const user = await db.query.users.findFirst({
+    where: (u, { eq }) => eq(u.id, dbId),
+  });
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: "User not found." },
+      { status: 404 },
+    );
+  }
 
   return NextResponse.json({
     id: dbId,
@@ -21,59 +32,49 @@ export async function GET() {
 export async function DELETE() {
   const { dbId, clerkId } = await requireUser();
 
-  // Find all meetings for the user
-  const meetings = await db.query.meetings.findMany({
-    where: (m, { eq, and }) =>
-      and(eq(m.userId, dbId), isNull(m.deletedAt)),
+  // The flow is idempotent: every step tolerates partial completion from a
+  // previous attempt. If the user row is already deleted, we still try to
+  // clean up any remaining data.
+
+  // 1. Find ALL meetings for this user (including previously soft-deleted ones)
+  const allMeetings = await db.query.meetings.findMany({
+    where: (m, { eq }) => eq(m.userId, dbId),
   });
 
-  // Delete audio from storage for each meeting
-  for (const m of meetings) {
+  const meetingIds = allMeetings.map((m) => m.id);
+
+  // 2. Delete all storage objects for every meeting
+  for (const m of allMeetings) {
     if (m.audioR2Key) {
       try {
         await storage().delete(m.audioR2Key);
       } catch {
-        // Non-fatal
+        // Object may already be gone — non-fatal
       }
     }
   }
 
-  // Soft-delete all meetings
-  if (meetings.length > 0) {
-    for (const m of meetings) {
-      await db
-        .update(schema.meetings)
-        .set({ deletedAt: new Date(), updatedAt: new Date() })
-        .where(eq(schema.meetings.id, m.id));
-    }
-  }
-
-  // Cancel all pending/running jobs for the user's meetings
-  const meetingIds = meetings.map((m) => m.id);
+  // 3. Purge all child rows for all user meetings
   if (meetingIds.length > 0) {
-    // Cancel jobs one meeting at a time
+    // Delete in dependency order to avoid FK constraint issues
     for (const mid of meetingIds) {
-      await db
-        .update(schema.processingJobs)
-        .set({
-          status: "failed",
-          lastError: "Account deleted",
-          completedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.processingJobs.meetingId, mid));
+      await db.delete(schema.qaEntries).where(eq(schema.qaEntries.meetingId, mid));
+      await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, mid));
+      await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, mid));
+      await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, mid));
+      await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, mid));
+    }
+
+    // Delete all meetings
+    for (const mid of meetingIds) {
+      await db.delete(schema.meetings).where(eq(schema.meetings.id, mid));
     }
   }
 
-  // Soft-delete the user
-  await db
-    .update(schema.users)
-    .set({ deletedAt: new Date() })
-    .where(eq(schema.users.id, dbId));
+  // 4. Delete the user row
+  await db.delete(schema.users).where(eq(schema.users.id, dbId));
 
-  // Delete the Clerk user. If the request fails (network error or non-2xx),
-  // we still soft-delete locally but report the failure so the caller knows
-  // identity deletion may need a retry.
+  // 5. Delete the Clerk user
   let clerkDeleted = false;
   if (process.env.CLERK_SECRET_KEY) {
     try {
@@ -99,7 +100,7 @@ export async function DELETE() {
   if (!clerkDeleted) {
     return NextResponse.json({
       ok: true,
-      warning: "Local data deleted but identity deletion may need a retry. Contact support if this persists.",
+      warning: "Account data purged but identity deletion may need a retry. Contact support if this persists.",
     }, { status: 202 });
   }
 

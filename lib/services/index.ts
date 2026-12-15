@@ -54,11 +54,14 @@ export function ai(): AIService {
 }
 
 /** Force fake services (for tests). */
-export function useFakeServices(): void {
+export function enableFakeServices(): void {
   _storage = new FakeStorageService();
   _transcription = new FakeTranscriptionService();
   _ai = new FakeAIService();
 }
+
+/** @deprecated Use enableFakeServices instead. */
+export const useFakeServices = enableFakeServices;
 
 /** Test-only access to the fake instances. */
 export function fakeStorage(): FakeStorageService {
