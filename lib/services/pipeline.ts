@@ -21,7 +21,8 @@ export async function processNextJob(
     where: (m, { eq }) => eq(m.id, meetingId),
   });
   if (!meeting || meeting.deletedAt) {
-    // Meeting is gone or deleted: cancel all pending/running jobs silently
+    // Meeting is gone or deleted: cancel pending/running jobs silently.
+    // Do NOT overwrite already-completed jobs.
     await db
       .update(schema.processingJobs)
       .set({
@@ -30,7 +31,26 @@ export async function processNextJob(
         completedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(schema.processingJobs.meetingId, meetingId));
+      .where(
+        and(
+          eq(schema.processingJobs.meetingId, meetingId),
+          eq(schema.processingJobs.status, "pending"),
+        ),
+      );
+    await db
+      .update(schema.processingJobs)
+      .set({
+        status: "failed",
+        lastError: "Meeting deleted",
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(schema.processingJobs.meetingId, meetingId),
+          eq(schema.processingJobs.status, "running"),
+        ),
+      );
     return null;
   }
   const job = await db.query.processingJobs.findFirst({

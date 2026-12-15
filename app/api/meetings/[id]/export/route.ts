@@ -176,8 +176,11 @@ async function servePdf(
     const f = opts?.font ?? font;
     const s = opts?.size ?? fontSize;
     const c = opts?.color ?? darkGrey;
+    // Strip characters outside WinAnsi (0-255) that Helvetica can't encode.
+    // Non-Latin scripts, emoji, and special symbols are replaced with "?".
+    const safe = text.replace(/[^\x00-\xFF]/g, "?");
     // Word-wrap long lines
-    const words = text.split(" ");
+    const words = safe.split(" ");
     let line = "";
     for (const word of words) {
       const test = line ? line + " " + word : word;
