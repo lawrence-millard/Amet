@@ -96,6 +96,12 @@ export default function MeetingDetailPage() {
   );
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Action item edit state
+  const [editingActionId, setEditingActionId] = useState<string | null>(null);
+  const [editDescription, setEditDescription] = useState("");
+  const [editOwner, setEditOwner] = useState("");
+  const [savingAction, setSavingAction] = useState(false);
+
   const fetchData = useCallback(async () => {
     try {
       const res = await fetch(`/api/meetings/${id}`);
@@ -149,6 +155,34 @@ export default function MeetingDetailPage() {
     } catch {
       // ignore
     }
+  };
+
+  const startEditAction = (action: MeetingData["actions"][number]) => {
+    setEditingActionId(action.id);
+    setEditDescription(action.description);
+    setEditOwner(action.ownerHint ?? "");
+  };
+
+  const handleSaveAction = async (actionId: string) => {
+    if (!editDescription.trim()) return;
+    setSavingAction(true);
+    try {
+      const res = await fetch(`/api/meetings/${id}/actions/${actionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: editDescription.trim(),
+          ownerHint: editOwner.trim(),
+        }),
+      });
+      if (res.ok) {
+        setEditingActionId(null);
+        fetchData();
+      }
+    } catch {
+      // ignore
+    }
+    setSavingAction(false);
   };
 
   const handleDelete = async () => {
@@ -655,51 +689,100 @@ export default function MeetingDetailPage() {
                     <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
                       {actions.map((a) => (
                         <li key={a.id} className="flex items-start gap-3 px-5 py-4">
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={a.done}
-                            aria-label={a.done ? "Mark as not done" : "Mark as done"}
-                            onClick={() => handleToggleAction(a.id, a.done)}
-                            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
-                              a.done
-                                ? "border-accent bg-accent"
-                                : "border-line-strong bg-surface hover:border-accent/60"
-                            }`}
-                          >
-                            {a.done && (
-                              <svg
-                                width="11"
-                                height="11"
-                                viewBox="0 0 12 12"
-                                fill="none"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  d="M2.5 6l2.5 2.5L9.5 3.5"
-                                  stroke="currentColor"
-                                  strokeWidth="1.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  className="text-accent-on"
-                                />
-                              </svg>
-                            )}
-                          </button>
-                          <div className="min-w-0">
-                            <p
-                              className={`text-ui ${
-                                a.done ? "text-ink-3 line-through" : "text-ink"
+                          {editingActionId !== a.id && (
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={a.done}
+                              aria-label={a.done ? "Mark as not done" : "Mark as done"}
+                              onClick={() => handleToggleAction(a.id, a.done)}
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
+                                a.done
+                                  ? "border-accent bg-accent"
+                                  : "border-line-strong bg-surface hover:border-accent/60"
                               }`}
                             >
-                              {a.description}
-                            </p>
-                            {a.ownerHint && (
-                              <p className="mt-1 text-meta text-ink-3">
-                                Suggested owner: {a.ownerHint}
+                              {a.done && (
+                                <svg
+                                  width="11"
+                                  height="11"
+                                  viewBox="0 0 12 12"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="M2.5 6l2.5 2.5L9.5 3.5"
+                                    stroke="currentColor"
+                                    strokeWidth="1.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="text-accent-on"
+                                  />
+                                </svg>
+                              )}
+                            </button>
+                          )}
+                          {editingActionId === a.id ? (
+                            <div className="min-w-0 flex-1">
+                              <input
+                                type="text"
+                                value={editDescription}
+                                onChange={(e) => setEditDescription(e.target.value)}
+                                aria-label="Action item description"
+                                className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                              />
+                              <input
+                                type="text"
+                                value={editOwner}
+                                onChange={(e) => setEditOwner(e.target.value)}
+                                placeholder="Owner (optional)"
+                                aria-label="Action item owner"
+                                className="mt-2 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ui-sm text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                              />
+                              <div className="mt-2 flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveAction(a.id)}
+                                  disabled={savingAction || !editDescription.trim()}
+                                  className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-ui-sm font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingActionId(null)}
+                                  className="inline-flex h-8 items-center rounded-md border border-line-strong px-3 text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`text-ui ${
+                                  a.done ? "text-ink-3 line-through" : "text-ink"
+                                }`}
+                              >
+                                {a.description}
                               </p>
-                            )}
-                          </div>
+                              {a.ownerHint && (
+                                <p className="mt-1 text-meta text-ink-3">
+                                  Suggested owner: {a.ownerHint}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          {editingActionId !== a.id && (
+                            <button
+                              type="button"
+                              onClick={() => startEditAction(a)}
+                              aria-label={`Edit action item: ${a.description}`}
+                              className="mt-0.5 shrink-0 rounded-md px-2 py-1 text-meta text-ink-3 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>
