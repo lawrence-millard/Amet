@@ -5,6 +5,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { MeetingNextSteps } from "@/components/MeetingNextSteps";
 import { StatusBadge } from "@/components/StatusBadge";
 
 interface MeetingData {
@@ -91,6 +92,7 @@ export default function MeetingDetailPage() {
     citations: Array<{ segmentId: string; textSnippet: string }>;
   } | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
+  const askInputRef = useRef<HTMLInputElement>(null);
   const [highlightedSegment, setHighlightedSegment] = useState<string | null>(
     null,
   );
@@ -616,6 +618,17 @@ export default function MeetingDetailPage() {
               >
                 {summary ? (
                   <>
+                    {meeting.status === "completed" && (
+                      <MeetingNextSteps
+                        meetingId={meeting.id}
+                        onAsk={() => {
+                          setTab("ask");
+                          window.setTimeout(() => askInputRef.current?.focus(), 0);
+                        }}
+                        onSearch={() => router.push("/app?focus=search=1")}
+                        onActions={() => setTab("actions")}
+                      />
+                    )}
                     {summary.headings.map((h, i) => (
                       <div key={i} className={i === 0 ? "" : "mt-9"}>
                         <h2 className="text-h3 font-semibold text-ink">
@@ -832,6 +845,7 @@ export default function MeetingDetailPage() {
                 <form onSubmit={handleAsk} className="mt-4">
                   <div className="flex gap-2">
                     <input
+                      ref={askInputRef}
                       type="text"
                       value={askQuestion}
                       onChange={(e) => setAskQuestion(e.target.value)}

@@ -5,6 +5,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useRef, useCallback, useEffect } from "react";
 
+import { EXAMPLE_MEETING } from "@/lib/example-meeting";
+
 const SUPPORTED_TYPES = [
   "audio/mpeg",
   "audio/mp4",
@@ -57,7 +59,17 @@ export default function UploadPage() {
   // per-request limit). Default matches the production Groq config until the
   // real value loads.
   const [maxAudioMB, setMaxAudioMB] = useState<number | null>(25);
+  const [exampleLoaded, setExampleLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("example") !== EXAMPLE_MEETING.slug) return;
+    setMode("paste");
+    setTitle(EXAMPLE_MEETING.title);
+    setPastedText(EXAMPLE_MEETING.transcript);
+    setExampleLoaded(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -337,6 +349,19 @@ export default function UploadPage() {
       <h1 className="text-h1 font-semibold tracking-tight text-ink">
         New meeting
       </h1>
+      <p className="mt-2 text-ui leading-relaxed text-ink-2">
+        Add a recording or paste a transcript. Processing starts as soon as you submit.
+      </p>
+
+      {exampleLoaded && mode === "paste" && (
+        <div className="mt-5 rounded-lg border border-accent/20 bg-accent-soft/50 px-4 py-3" role="status">
+          <p className="text-ui-sm font-semibold text-accent">Example transcript loaded</p>
+          <p className="mt-1 text-ui-sm leading-relaxed text-ink-2">
+            This is editable sample input, not a pre-generated result. Choose Process transcript
+            to create the summary and action items from these words.
+          </p>
+        </div>
+      )}
 
       {/* Mode toggle */}
       <div
