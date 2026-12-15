@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState, useCallback, useRef } from "react";
 
 import { AppState } from "@/components/AppState";
+import { FirstRunGuide } from "@/components/FirstRunGuide";
 import { StatusBadge } from "@/components/StatusBadge";
 import { createRequestGate } from "@/lib/request-gate";
 
@@ -37,7 +38,7 @@ interface ResultGroup {
 }
 
 export default function DashboardPage() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,6 +48,7 @@ export default function DashboardPage() {
   const [searchError, setSearchError] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchGate = useRef(createRequestGate());
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const fetchMeetings = useCallback(async () => {
     setLoading(true);
@@ -66,6 +68,14 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isLoaded && isSignedIn) fetchMeetings();
   }, [isLoaded, isSignedIn, fetchMeetings]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("focus") !== "search") return;
+    searchInputRef.current?.focus();
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [isLoaded, isSignedIn]);
 
   useEffect(() => {
     const gate = searchGate.current;
@@ -154,31 +164,39 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
+    <div
+      className={`mx-auto px-6 py-10 sm:py-12 ${
+        !loading && !meetingsError && meetings.length === 0 && searchResults === null
+          ? "max-w-app"
+          : "max-w-2xl"
+      }`}
+    >
       <div className="flex items-center justify-between">
         <h1 className="text-h1 font-semibold tracking-tight text-ink">
           Meetings
         </h1>
-        <Link
-          href="/app/upload"
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong no-underline"
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            aria-hidden="true"
+        {(loading || meetingsError || meetings.length > 0 || searchResults !== null) && (
+          <Link
+            href="/app/upload"
+            className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong"
           >
-            <path
-              d="M7 2.5v9M2.5 7h9"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-          New meeting
-        </Link>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M7 2.5v9M2.5 7h9"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+            New meeting
+          </Link>
+        )}
       </div>
 
       {/* Search bar */}
@@ -202,6 +220,8 @@ export default function DashboardPage() {
           </svg>
         </div>
         <input
+          ref={searchInputRef}
+          id="meeting-search"
           type="search"
           value={searchQuery}
           onChange={(e) => handleSearchInput(e.target.value)}
@@ -337,7 +357,7 @@ export default function DashboardPage() {
                 onRetry={() => void fetchMeetings()}
               />
             ) : meetings.length === 0 ? (
-              <EmptyState />
+              <FirstRunGuide userId={userId ?? "current"} />
             ) : (
               <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
                 {meetings.map((m) => (
@@ -413,39 +433,6 @@ function RequestError({
       >
         Try again
       </button>
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="rounded-lg border border-line bg-surface px-6 py-16 text-center shadow-card">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-accent">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 15V4m0 0 4.5 4.5M12 4 7.5 8.5" />
-          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-        </svg>
-      </div>
-      <h2 className="mt-5 font-display text-h2 text-ink">No meetings yet</h2>
-      <p className="mx-auto mt-2 max-w-sm text-ui leading-relaxed text-ink-2">
-        Upload a meeting recording or paste a transcript to get started.
-      </p>
-      <Link
-        href="/app/upload"
-        className="mt-6 inline-flex h-9 items-center rounded-md bg-accent px-4 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong no-underline"
-      >
-        Upload your first meeting
-      </Link>
     </div>
   );
 }
