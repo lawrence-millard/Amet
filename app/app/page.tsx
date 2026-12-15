@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState, useCallback, useRef } from "react";
 
 import { StatusBadge } from "@/components/StatusBadge";
+import { createRequestGate } from "@/lib/request-gate";
 
 interface Meeting {
   id: string;
@@ -39,18 +40,23 @@ export default function DashboardPage() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [meetingsError, setMeetingsError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchGate = useRef(createRequestGate());
 
   const fetchMeetings = useCallback(async () => {
+    setLoading(true);
+    setMeetingsError(false);
     try {
       const res = await fetch("/api/meetings");
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("Failed to load meetings");
       const data = await res.json();
       setMeetings(data.meetings ?? []);
     } catch {
-      // ignore
+      setMeetingsError(true);
     } finally {
       setLoading(false);
     }
@@ -60,34 +66,60 @@ export default function DashboardPage() {
     if (isLoaded && isSignedIn) fetchMeetings();
   }, [isLoaded, isSignedIn, fetchMeetings]);
 
+  useEffect(() => {
+    const gate = searchGate.current;
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+      gate.begin();
+    };
+  }, []);
+
   const doSearch = useCallback(async (q: string) => {
+    const request = searchGate.current.begin();
     if (!q.trim()) {
       setSearchResults(null);
+      setSearchError(false);
+      setSearching(false);
       return;
     }
     setSearching(true);
+    setSearchError(false);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSearchResults(data.results ?? []);
-      }
+      if (!res.ok) throw new Error("Search failed");
+      const data = await res.json();
+      if (!searchGate.current.isCurrent(request)) return;
+      setSearchResults(data.results ?? []);
     } catch {
-      // ignore
+      if (!searchGate.current.isCurrent(request)) return;
+      setSearchResults([]);
+      setSearchError(true);
     } finally {
-      setSearching(false);
+      if (searchGate.current.isCurrent(request)) setSearching(false);
     }
   }, []);
 
   const handleSearchInput = (value: string) => {
     setSearchQuery(value);
     if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchGate.current.begin();
+    setSearchError(false);
+    if (!value.trim()) {
+      setSearchResults(null);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
     searchTimer.current = setTimeout(() => doSearch(value), 300);
   };
 
   const clearSearch = () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchGate.current.begin();
     setSearchQuery("");
     setSearchResults(null);
+    setSearchError(false);
+    setSearching(false);
   };
 
   if (!isLoaded) {
@@ -178,6 +210,13 @@ export default function DashboardPage() {
         {/* Search results */}
         {searchResults !== null && (
           <div>
+            {searchError ? (
+              <RequestError
+                message="Search failed. Check your connection and try again."
+                onRetry={() => void doSearch(searchQuery)}
+              />
+            ) : (
+              <>
             <p className="mb-4 text-ui-sm text-ink-2" aria-live="polite">
               {searching
                 ? "Searching…"
@@ -185,7 +224,7 @@ export default function DashboardPage() {
                   ? ""
                   : `${searchResults.length} passage${searchResults.length === 1 ? "" : "s"} in ${new Set(searchResults.map((r) => r.meetingId)).size} meeting${new Set(searchResults.map((r) => r.meetingId)).size === 1 ? "" : "s"}`}
             </p>
-            {searchResults.length > 0 ? (
+            {searchResults.length > 0 && !searching ? (
               <ul className="space-y-4">
                 {groupByMeeting(searchResults).map((group) => (
                   <li key={group.meeting.meetingId}>
@@ -263,6 +302,8 @@ export default function DashboardPage() {
             ) : !searching ? (
               <NoResults query={searchQuery} onClear={clearSearch} />
             ) : null}
+              </>
+            )}
           </div>
         )}
 
@@ -271,6 +312,11 @@ export default function DashboardPage() {
           <>
             {loading ? (
               <p className="text-ui text-ink-2">Loading…</p>
+            ) : meetingsError ? (
+              <RequestError
+                message="Couldn’t load your meetings. Check your connection and try again."
+                onRetry={() => void fetchMeetings()}
+              />
             ) : meetings.length === 0 ? (
               <EmptyState />
             ) : (
@@ -324,6 +370,30 @@ export default function DashboardPage() {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function RequestError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-lg border border-danger/20 bg-danger-soft px-5 py-4"
+    >
+      <p className="text-ui text-danger">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger-soft cursor-pointer"
+      >
+        Try again
+      </button>
     </div>
   );
 }

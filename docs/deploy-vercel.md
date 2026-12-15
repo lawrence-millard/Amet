@@ -139,6 +139,22 @@ You should see `action_items`, `meetings`, `processing_jobs`, `qa_entries`,
 
 Run migrations again after any future schema change. Vercel does not run them.
 
+### One-time journal repair for databases migrated before 16 December 2026
+
+The 0002 and 0003 journal entries originally carried future timestamps. If a
+database applied either entry before the journal correction, align its Drizzle
+bookkeeping once before generating or applying another migration:
+
+```bash
+DATABASE_URL="postgresql://user:pass@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require" \
+  pnpm db:repair-journal
+```
+
+The command matches each SQL file's SHA-256 hash to the existing migration row,
+updates only mismatched timestamps, and does not rerun or alter application
+tables. Then run `pnpm db:migrate` normally. Fresh databases do not need the
+repair.
+
 ## 7. Cron: draining the queue
 
 Committing an upload schedules `GET /api/cron/process` through Next's `after()`
