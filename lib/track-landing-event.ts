@@ -12,7 +12,7 @@ export function trackLandingEvent(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event, source }),
       keepalive: true,
-    });
+    }).catch(() => undefined);
   } catch {
     // Analytics must never break the page.
   }
