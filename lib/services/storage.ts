@@ -2,7 +2,7 @@
 
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { writeFile, access, constants } from "node:fs/promises";
+import { writeFile, copyFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
@@ -124,14 +124,15 @@ export class R2StorageService implements StorageService {
   }
 
   async downloadToTempFile(key: string): Promise<string> {
-    // Try local-S3 path first (local dev avoids network round-trip)
     const bucketName = bucket();
+    const extension = extname(key).toLowerCase() || ".wav";
+    const tmpPath = join(tmpdir(), `amet-audio-${randomUUID()}${extension}`);
 
     if (hasLocalMirror()) {
       const localPath = localMirrorPath(key);
       try {
-        await access(localPath, constants.R_OK);
-        return localPath;
+        await copyFile(localPath, tmpPath);
+        return tmpPath;
       } catch {
         // Not local — download from S3
       }
@@ -152,11 +153,7 @@ export class R2StorageService implements StorageService {
     }
     const buf = Buffer.concat(chunks);
 
-    // /tmp is the one writable path in a serverless function, and it lasts only
-    // for this invocation. Keep the original extension: the transcriber picks
-    // the format from it.
-    const extension = extname(key).toLowerCase() || ".wav";
-    const tmpPath = join(tmpdir(), `amet-audio-${randomUUID()}${extension}`);
+    // Keep the original extension: the transcriber picks the format from it.
     await writeFile(tmpPath, buf);
     return tmpPath;
   }

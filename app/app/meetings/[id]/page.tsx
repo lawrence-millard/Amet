@@ -112,6 +112,7 @@ export default function MeetingDetailPage() {
       }
       const json = await res.json();
       setData(json);
+      setError(null);
     } catch {
       setError("Failed to load meeting.");
     } finally {
