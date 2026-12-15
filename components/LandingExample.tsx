@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+
 const decisions = [
   {
     text: "Starter moves to $19; existing customers keep $12 for two billing cycles.",
@@ -22,7 +25,7 @@ const actions = [
 function CheckIcon() {
   return (
     <svg
-      className="mt-1 shrink-0 text-foreground"
+      className="mt-1 shrink-0 text-success-foreground"
       width="12"
       height="12"
       viewBox="0 0 12 12"
@@ -42,7 +45,7 @@ function CheckIcon() {
 
 export function LandingExample() {
   return (
-    <figure className="mx-auto mt-14 max-w-3xl text-left">
+    <figure className="min-w-0 text-left lg:mt-0">
       <figcaption className="mb-3 flex items-start gap-1.5 text-meta font-medium leading-relaxed text-muted-foreground">
         <svg
           width="12"
@@ -57,40 +60,48 @@ export function LandingExample() {
         </svg>
         Worked example — the sample transcript included in Amet’s getting-started guide, not a customer meeting
       </figcaption>
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-raised">
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
-          <div>
+      <Card className="overflow-hidden rounded-2xl shadow-overlay">
+        <div className="flex items-center justify-between gap-4 border-b border-border bg-muted/60 px-4 py-2.5 sm:px-5">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="size-2 rounded-full border border-input bg-card" />
+            <span className="size-2 rounded-full border border-input bg-card" />
+            <span className="size-2 rounded-full border border-input bg-card" />
+          </div>
+          <span className="font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground">Meeting / 001</span>
+        </div>
+        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+          <div className="min-w-0">
             <h3 className="text-ui font-medium text-foreground">
               Pricing review — product &amp; growth sync
             </h3>
-            <p className="mt-0.5 text-meta text-muted-foreground">
+            <p className="mt-1 text-meta text-muted-foreground">
               Sample meeting · 2 min 12 sec · Pasted transcript
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-success/32 bg-success/10 px-2.5 py-1 text-meta font-medium text-success-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+          <Badge variant="success" size="lg" className="gap-1.5 px-2.5">
+            <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
             Ready
-          </span>
+          </Badge>
         </div>
-        <div className="grid gap-6 px-5 py-6 sm:px-6 md:grid-cols-2">
+        <div className="grid gap-6 px-4 py-5 sm:px-5 xl:grid-cols-2">
           <div>
-            <h4 className="text-ui font-semibold text-foreground">In brief</h4>
-            <p className="mt-2 text-ui leading-relaxed text-muted-foreground">
+            <h4 className="font-mono text-meta uppercase tracking-[0.12em] text-muted-foreground">In brief</h4>
+            <p className="mt-2 text-ui leading-relaxed text-foreground">
               The team raises Starter to $19, protects existing customers for
               two billing cycles, and leaves the annual discount unchanged.
               Team-tier packaging waits for evidence of SSO demand.
             </p>
-            <h4 className="mt-5 text-ui font-semibold text-foreground">Decisions made</h4>
+            <h4 className="mt-5 font-mono text-meta uppercase tracking-[0.12em] text-muted-foreground">Decisions made</h4>
             <ul className="mt-2.5 space-y-2.5">
               {decisions.map((decision) => (
                 <li
                   key={decision.time}
-                  className="flex items-start gap-2.5 text-ui leading-relaxed text-muted-foreground"
+                  className="flex items-start gap-2.5 text-ui-sm leading-relaxed text-muted-foreground"
                 >
                   <CheckIcon />
                   <span>
                     {decision.text}{" "}
-                    <span className="whitespace-nowrap text-meta tabular-nums text-muted-foreground">
+                    <span className="whitespace-nowrap font-mono text-meta tabular-nums text-muted-foreground">
                       — from {decision.time}
                     </span>
                   </span>
@@ -99,23 +110,23 @@ export function LandingExample() {
             </ul>
           </div>
           <div>
-            <blockquote className="rounded-lg border-l-2 border-primary bg-muted px-4 py-3.5">
-              <p className="text-ui-sm font-medium text-foreground">From the transcript</p>
-              <p className="mt-1.5 text-ui leading-relaxed text-muted-foreground">
+            <blockquote className="rounded-xl border border-border bg-muted/70 px-4 py-3.5">
+              <p className="font-mono text-meta uppercase tracking-[0.12em] text-muted-foreground">From the transcript</p>
+              <p className="mt-2 text-ui-sm leading-relaxed text-foreground">
                 “Let’s go with 19 dollars for Starter, and existing customers
                 keep 12 dollars for two billing cycles. That is the decision.”
               </p>
-              <cite className="mt-2 block text-meta not-italic text-muted-foreground">
+              <cite className="mt-2 block font-mono text-meta not-italic text-muted-foreground">
                 Felix · 0:52
               </cite>
             </blockquote>
-            <div className="mt-4 rounded-lg border border-border px-4 py-3.5">
-              <h4 className="text-ui font-semibold text-foreground">Action items</h4>
+            <div className="mt-4 rounded-xl border border-border px-4 py-3.5">
+              <h4 className="font-mono text-meta uppercase tracking-[0.12em] text-muted-foreground">Action items</h4>
               <ul className="mt-3 space-y-3">
                 {actions.map((action) => (
                   <li key={action.text} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-input bg-card" aria-hidden="true" />
-                    <p className="text-ui leading-relaxed text-foreground">
+                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-input bg-card shadow-card" aria-hidden="true" />
+                    <p className="text-ui-sm leading-relaxed text-foreground">
                       {action.text}{" "}
                       <span className="text-muted-foreground">— {action.owner}</span>
                     </p>
@@ -125,10 +136,10 @@ export function LandingExample() {
             </div>
           </div>
         </div>
-        <p className="border-t border-border bg-muted px-5 py-3 text-meta leading-relaxed text-muted-foreground sm:px-6">
+        <p className="border-t border-border bg-muted/60 px-4 py-3 text-meta leading-relaxed text-muted-foreground sm:px-5">
           Summaries, decisions, and actions stay connected to the passages that support them.
         </p>
-      </div>
+      </Card>
     </figure>
   );
 }

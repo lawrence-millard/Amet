@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { trackLandingEvent } from "@/lib/track-landing-event";
 
 type Status =
@@ -9,9 +12,6 @@ type Status =
   | { state: "submitting" }
   | { state: "success"; message: string }
   | { state: "error"; message: string };
-
-const inputClass =
-  "h-10 w-full rounded-md border border-input bg-card px-3.5 text-ui text-foreground transition-colors duration-150 ease-out-soft placeholder:text-muted-foreground/72 hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24";
 
 export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
   const emailId = useId();
@@ -74,31 +74,29 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
 
   if (status.state === "success") {
     return (
-      <div
-        className="w-full max-w-md rounded-lg border border-success/32 bg-success/10 p-5 text-left"
-        role="status"
-      >
-        <p className="text-ui font-semibold text-success-foreground">{status.message}</p>
-        <p className="mt-1 text-ui-sm text-success-foreground">
+      <Alert variant="success" role="status" className="w-full px-4 py-4">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.25" />
+          <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <AlertTitle className="text-ui text-success-foreground">{status.message}</AlertTitle>
+        <AlertDescription className="text-ui-sm text-success-foreground">
           No spam — one email when the first release is ready, that&apos;s it.
-        </p>
-      </div>
+        </AlertDescription>
+      </Alert>
     );
   }
 
   const submitting = status.state === "submitting";
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-md" noValidate>
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <div className="flex-1">
-          <label
-            htmlFor={emailId}
-            className="block text-ui-sm font-medium text-foreground"
-          >
+    <form onSubmit={handleSubmit} className="w-full" noValidate>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
+        <div>
+          <label htmlFor={emailId} className="block text-ui-sm font-medium text-foreground">
             Email address
           </label>
-          <input
+          <Input
             id={emailId}
             name="email"
             type="email"
@@ -108,17 +106,14 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             placeholder="you@company.com"
             onFocus={trackEngage}
             onInput={trackEngage}
-            className={`mt-2 ${inputClass}`}
+            className="mt-2 rounded-xl [&_input]:h-11 [&_input]:sm:h-10"
           />
         </div>
-        <div className="sm:w-44">
-          <label
-            htmlFor={nameId}
-            className="block text-ui-sm font-medium text-foreground"
-          >
+        <div>
+          <label htmlFor={nameId} className="block text-ui-sm font-medium text-foreground">
             Name <span className="font-normal text-muted-foreground">(optional)</span>
           </label>
-          <input
+          <Input
             id={nameId}
             name="name"
             type="text"
@@ -127,40 +122,32 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             placeholder="Alex"
             onFocus={trackEngage}
             onInput={trackEngage}
-            className={`mt-2 ${inputClass}`}
+            className="mt-2 rounded-xl [&_input]:h-11 [&_input]:sm:h-10"
           />
         </div>
       </div>
-      <button
+      <Button
         type="submit"
-        disabled={submitting}
-        className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-md bg-primary px-5 text-ui font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
+        loading={submitting}
+        size="xl"
+        className="mt-4 h-11 w-full rounded-full sm:h-11"
       >
         {submitting ? "Joining…" : "Join the waitlist"}
-      </button>
-      <p className="mt-3 text-meta text-muted-foreground">
+      </Button>
+      <p className="mt-3 text-meta leading-relaxed text-muted-foreground">
         One email when the first release is ready. No spam, and you can ask us
         to remove you at any time.
       </p>
       {status.state === "error" && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-meta text-destructive-foreground" role="alert">
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden="true"
-          >
+        <Alert variant="error" className="mt-3 px-3 py-2.5">
+          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true">
             <circle cx="6" cy="6" r="5.25" stroke="currentColor" strokeWidth="1.25" />
-            <path
-              d="M6 3.4v3.1M6 8.3v.2"
-              stroke="currentColor"
-              strokeWidth="1.25"
-              strokeLinecap="round"
-            />
+            <path d="M6 3.4v3.1M6 8.3v.2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
           </svg>
-          {status.message}
-        </p>
+          <AlertTitle className="text-meta font-normal text-destructive-foreground">
+            {status.message}
+          </AlertTitle>
+        </Alert>
       )}
     </form>
   );

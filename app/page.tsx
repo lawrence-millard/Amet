@@ -6,6 +6,8 @@ import { WaitlistForm } from "@/components/WaitlistForm";
 import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { baseOpenGraph } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -74,6 +76,41 @@ const faqs = [
   },
 ];
 
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="font-mono text-meta uppercase tracking-[0.16em] text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+function FeatureIcon({ index }: { index: number }) {
+  const paths = [
+    <path key="upload" d="M12 16V4m0 0L7 9m5-5l5 5M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" />,
+    <path key="summary" d="M5 5h14M5 10h14M5 15h8M17 14l2 2 4-5" />,
+    <path key="ask" d="M8 15l-4 4v-5a8 8 0 1116-4a8 8 0 01-12 5M9 8h6M9 11h4" />,
+    <path key="search" d="M10.5 18a7.5 7.5 0 100-15a7.5 7.5 0 000 15M16 16l5 5" />,
+  ];
+
+  return (
+    <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {paths[index]}
+      </svg>
+    </span>
+  );
+}
+
 export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -87,52 +124,69 @@ export default function Home() {
       <main id="main" className="flex-1">
         <section
           id="waitlist"
-          className="scroll-mt-16 border-b border-border"
+          className="relative scroll-mt-20 overflow-hidden border-b border-border"
           aria-labelledby="hero-heading"
         >
-          <div className="mx-auto max-w-app px-6 py-20 text-center sm:py-28 lg:px-10">
-            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-ui-sm font-medium text-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
-              In development — join the waitlist
-            </p>
-            <h1
-              id="hero-heading"
-              className="mx-auto mt-7 max-w-3xl font-heading text-[2.5rem] leading-[1.1] tracking-[-0.01em] text-foreground md:text-display"
-            >
-              What was said, what was decided, what happens next.
-            </h1>
-            <p className="mx-auto mt-6 max-w-xl text-lead leading-relaxed text-muted-foreground">
-              Amet turns your meeting recordings into structured summaries,
-              action items, and answers you can verify — so every conversation
-              becomes a searchable part of your team&apos;s memory.
-            </p>
-            <div className="mt-9 flex justify-center">
-              <WaitlistForm />
+          <div
+            className="pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_88%)]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
+              backgroundSize: "64px 64px",
+            }}
+            aria-hidden="true"
+          />
+          <div className="relative mx-auto grid max-w-app items-center gap-12 px-5 py-14 sm:px-6 sm:py-20 lg:grid-cols-2 lg:gap-14 lg:px-10 lg:py-24">
+            <div className="max-w-xl">
+              <Badge variant="outline" size="lg" className="gap-2 px-3 font-sans text-ui-sm">
+                <span className="size-1.5 animate-pulse-soft rounded-full bg-success" aria-hidden="true" />
+                In development — join the waitlist
+              </Badge>
+              <h1
+                id="hero-heading"
+                className="mt-6 font-heading text-[clamp(2.75rem,6vw,3.75rem)] leading-[1.01] tracking-[-0.025em] text-foreground"
+              >
+                What was said, what was decided, what happens next.
+              </h1>
+              <p className="mt-6 max-w-lg text-lead leading-relaxed text-muted-foreground">
+                Amet turns your meeting recordings into structured summaries,
+                action items, and answers you can verify — so every conversation
+                becomes a searchable part of your team&apos;s memory.
+              </p>
+              <div className="mt-8 rounded-2xl border border-border bg-card p-5 text-left shadow-raised sm:p-6">
+                <WaitlistForm />
+              </div>
             </div>
-
             <LandingExample />
           </div>
         </section>
 
         <section
           id="how"
-          className="scroll-mt-16 border-b border-border"
+          className="scroll-mt-20 border-b border-border bg-muted/60"
           aria-labelledby="how-heading"
         >
-          <div className="mx-auto max-w-app px-6 py-20 lg:px-10">
-            <h2 id="how-heading" className="font-heading text-h2 text-foreground">
-              Three steps, then it compounds
-            </h2>
-            <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+          <div className="mx-auto max-w-app px-5 py-16 sm:px-6 sm:py-20 lg:px-10">
+            <SectionLabel>How it works</SectionLabel>
+            <div className="mt-3 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <h2 id="how-heading" className="font-heading text-[clamp(2rem,4vw,2.75rem)] leading-tight text-foreground">
+                Three steps, then it compounds
+              </h2>
+              <p className="font-mono text-meta text-muted-foreground md:pb-1">RECORD → UNDERSTAND → ACT</p>
+            </div>
+            <ol className="mt-10 grid overflow-hidden rounded-2xl border border-border bg-card shadow-card md:grid-cols-3 md:divide-x md:divide-border">
               {steps.map((step) => (
-                <li key={step.number}>
-                  <p className="font-heading text-lead text-foreground">
-                    {step.number}
-                  </p>
-                  <h3 className="mt-3 text-h3 font-semibold text-foreground">
+                <li key={step.number} className="relative p-6 not-last:border-b not-last:border-border sm:p-8 md:not-last:border-b-0">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-primary font-mono text-meta text-primary-foreground">
+                      {step.number}
+                    </span>
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-7 font-heading text-h2 text-foreground">
                     {step.title}
                   </h3>
-                  <p className="mt-2 text-ui leading-relaxed text-muted-foreground">
+                  <p className="mt-3 text-ui leading-relaxed text-muted-foreground">
                     {step.body}
                   </p>
                 </li>
@@ -143,30 +197,38 @@ export default function Home() {
 
         <section
           id="features"
-          className="scroll-mt-16 border-b border-border"
+          className="scroll-mt-20 border-b border-border"
           aria-labelledby="features-heading"
         >
-          <div className="mx-auto max-w-app px-6 py-20 lg:px-10">
-            <h2 id="features-heading" className="font-heading text-h2 text-foreground">
-              What the first release will do
-            </h2>
-            <p className="mt-3 max-w-xl text-body leading-relaxed text-muted-foreground">
-              Amet is being built as a web app. These are the capabilities we
-              are building for the first release — described plainly, with no
-              promises beyond them.
-            </p>
+          <div className="mx-auto max-w-app px-5 py-16 sm:px-6 sm:py-20 lg:px-10">
+            <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
+              <div>
+                <SectionLabel>The first release</SectionLabel>
+                <h2 id="features-heading" className="mt-3 font-heading text-[clamp(2rem,4vw,2.75rem)] leading-tight text-foreground">
+                  What the first release will do
+                </h2>
+              </div>
+              <p className="max-w-xl text-body leading-relaxed text-muted-foreground lg:justify-self-end">
+                Amet is being built as a web app. These are the capabilities we
+                are building for the first release — described plainly, with no
+                promises beyond them.
+              </p>
+            </div>
             <ul className="mt-10 grid gap-4 md:grid-cols-2">
-              {features.map((feature) => (
-                <li
-                  key={feature.title}
-                  className="rounded-lg border border-border bg-card p-6 shadow-card"
-                >
-                  <h3 className="text-h3 font-semibold text-foreground">
-                    {feature.title}
-                  </h3>
-                  <p className="mt-2 text-ui leading-relaxed text-muted-foreground">
-                    {feature.body}
-                  </p>
+              {features.map((feature, index) => (
+                <li key={feature.title}>
+                  <Card className="h-full p-6 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-input hover:shadow-raised sm:p-7">
+                    <div className="flex items-start justify-between gap-4">
+                      <FeatureIcon index={index} />
+                      <span className="font-mono text-meta text-muted-foreground">0{index + 1}</span>
+                    </div>
+                    <h3 className="mt-6 font-heading text-h2 text-foreground">
+                      {feature.title}
+                    </h3>
+                    <p className="mt-3 max-w-lg text-ui leading-relaxed text-muted-foreground">
+                      {feature.body}
+                    </p>
+                  </Card>
                 </li>
               ))}
             </ul>
@@ -175,52 +237,39 @@ export default function Home() {
 
         <section
           id="faq"
-          className="scroll-mt-16 border-b border-border"
+          className="scroll-mt-20 border-b border-border bg-muted/60"
           aria-labelledby="faq-heading"
         >
-          <div className="mx-auto max-w-app px-6 py-20 lg:px-10">
-            <div className="grid gap-10 lg:grid-cols-[1fr,1.75fr] lg:gap-16">
-              <h2 id="faq-heading" className="font-heading text-h2 text-foreground">
-                Questions, answered plainly
-              </h2>
-              <div className="divide-y divide-border rounded-lg border border-border bg-card">
+          <div className="mx-auto max-w-app px-5 py-16 sm:px-6 sm:py-20 lg:px-10">
+            <div className="grid gap-10 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
+              <div>
+                <SectionLabel>FAQ</SectionLabel>
+                <h2 id="faq-heading" className="mt-3 max-w-sm font-heading text-[clamp(2rem,4vw,2.75rem)] leading-tight text-foreground">
+                  Questions, answered plainly
+                </h2>
+              </div>
+              <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-card">
                 {faqs.map((faq) => (
-                  <details key={faq.question} className="group px-6 py-5">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-ui font-medium text-foreground transition-colors duration-150 ease-out-soft hover:text-foreground [&::-webkit-details-marker]:hidden">
+                  <details key={faq.question} className="group px-5 py-5 sm:px-6">
+                    <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-4 rounded-md text-body font-medium text-foreground transition-colors duration-150 ease-out-soft [&::-webkit-details-marker]:hidden">
                       {faq.question}
-                      <svg
-                        className="shrink-0 text-muted-foreground transition-transform duration-200 ease-out-soft group-open:rotate-45"
-                        width="14"
-                        height="14"
-                        viewBox="0 0 14 14"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M7 1v12M1 7h12"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-transform duration-200 ease-out-soft group-open:rotate-45">
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                          <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        </svg>
+                      </span>
                     </summary>
-                    <p className="mt-3 text-ui leading-relaxed text-muted-foreground">
+                    <p className="mt-4 max-w-2xl text-ui leading-relaxed text-muted-foreground">
                       {faq.answer}
                     </p>
                     {faq.link && (
                       <Link
                         href={faq.link.href}
-                        className="mt-3 inline-flex items-center gap-1.5 text-ui font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors duration-150 ease-out-soft hover:decoration-foreground"
+                        className="mt-4 inline-flex items-center gap-1.5 text-ui font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors duration-150 ease-out-soft hover:decoration-foreground"
                       >
                         {faq.link.label}
                         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                          <path
-                            d="M2.5 9.5L9.5 2.5M9.5 2.5H4M9.5 2.5V8"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
+                          <path d="M2.5 9.5L9.5 2.5M9.5 2.5H4M9.5 2.5V8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       </Link>
                     )}
@@ -231,24 +280,19 @@ export default function Home() {
           </div>
         </section>
 
-        <section
-          className="border-b border-border"
-          aria-labelledby="cta-heading"
-        >
-          <div className="mx-auto max-w-app px-6 py-20 text-center lg:px-10">
-            <h2
-              id="cta-heading"
-              className="mx-auto max-w-xl font-heading text-h2 leading-tight text-foreground"
-            >
+        <section className="bg-foreground text-background" aria-labelledby="cta-heading">
+          <div className="mx-auto max-w-app px-5 py-16 text-center sm:px-6 sm:py-20 lg:px-10">
+            <p className="font-mono text-meta uppercase tracking-[0.16em] text-background/60">Amet · In development</p>
+            <h2 id="cta-heading" className="mx-auto mt-4 max-w-2xl font-heading text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.05] text-background">
               Meetings should compound, not evaporate.
             </h2>
-            <p className="mx-auto mt-4 max-w-md text-body leading-relaxed text-muted-foreground">
+            <p className="mx-auto mt-4 max-w-md text-body leading-relaxed text-background/65">
               Join the waitlist and be first in when Amet opens.
             </p>
             <div className="mt-8 flex justify-center">
               <WaitlistCtaLink
                 source="landing-footer"
-                className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-8 text-body font-medium text-primary-foreground no-underline transition-colors duration-150 ease-out-soft hover:bg-primary/90 active:translate-y-px"
+                className="inline-flex h-11 items-center justify-center rounded-full bg-background px-7 text-ui font-medium text-foreground no-underline shadow-raised transition-transform duration-150 ease-out-soft hover:-translate-y-0.5 active:translate-y-0"
               >
                 Join the waitlist
               </WaitlistCtaLink>
