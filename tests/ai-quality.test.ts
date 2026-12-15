@@ -12,7 +12,10 @@ process.env.OPENROUTER_API_KEY = "test-openrouter-key";
 process.env.OPENROUTER_MODEL = "test-model";
 process.env.FAKE_SERVICES = "true";
 
-import { OpenRouterAIService } from "../lib/services/ai.ts";
+import {
+  OpenRouterAIService,
+  resolveOpenRouterTimeoutMs,
+} from "../lib/services/ai.ts";
 import {
   pricingReviewSegments,
   pricingReviewTranscript,
@@ -21,6 +24,7 @@ import {
 } from "./fixtures/transcripts.ts";
 
 interface Captured {
+  init: RequestInit;
   body: {
     model: string;
     messages: Array<{ role: string; content: string }>;
@@ -34,7 +38,7 @@ function installModel(
   const original = globalThis.fetch;
   const captured: Captured[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    captured.push({ body: JSON.parse(String(init?.body)) });
+    captured.push({ init: init ?? {}, body: JSON.parse(String(init?.body)) });
     const content = opts.fence
       ? "```json\n" + JSON.stringify(output) + "\n```"
       : JSON.stringify(output);
@@ -67,6 +71,7 @@ test("summarize: prompt forbids invented decisions and demands owner-traceable a
     await service.summarize(pricingReviewTranscript);
     const system = mock.captured[0].body.messages.find((m) => m.role === "system")!.content;
 
+    assert.ok(mock.captured[0].init.signal instanceof AbortSignal, "summary requests must be abortable");
     assert.match(system, /Never invent/i, "prompt must forbid invention");
     assert.match(system, /No decisions were recorded in this meeting\./, "prompt must allow an empty Decisions section");
     assert.match(system, /Never turn discussion.*into a decision|Never turn discussion, a suggestion/i, "prompt must bar converting discussion into decisions");
@@ -141,6 +146,7 @@ test("ask: keeps verbatim citations, drops invented or misattributed snippets", 
     assert.equal(result.answered, true, "one verifiable citation keeps the answer standing");
     assert.equal(result.citations.length, 1);
     assert.equal(result.citations[0].segmentId, real.id);
+    assert.ok(mock.captured[0].init.signal instanceof AbortSignal, "Q&A requests must be abortable");
   } finally {
     mock.restore();
   }
@@ -229,6 +235,56 @@ test("summarize: non-Latin owner names are kept when they appear in the transcri
     assert.equal(result.actionItems[0].ownerHint, "田中");
   } finally {
     mock.restore();
+  }
+});
+
+test("openrouter: the request timeout shrinks to the invocation budget", async () => {
+  const budget = await import("../lib/services/budget.ts");
+  const previous = process.env.OPENROUTER_TIMEOUT_MS;
+
+  try {
+    process.env.OPENROUTER_TIMEOUT_MS = "60000";
+    budget.clearBudget();
+    budget.startBudget(10_000);
+    assert.equal(resolveOpenRouterTimeoutMs(), 5_000);
+  } finally {
+    budget.clearBudget();
+    if (previous === undefined) delete process.env.OPENROUTER_TIMEOUT_MS;
+    else process.env.OPENROUTER_TIMEOUT_MS = previous;
+  }
+});
+
+test("openrouter: a hung provider is aborted instead of hanging the job", async () => {
+  const originalFetch = globalThis.fetch;
+  const previousTimeout = process.env.OPENROUTER_TIMEOUT_MS;
+  let calls = 0;
+  process.env.OPENROUTER_TIMEOUT_MS = "20";
+
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    calls++;
+    return new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      if (!signal) {
+        reject(new Error("request had no abort signal"));
+        return;
+      }
+      const fallback = setTimeout(() => reject(new Error("provider ignored abort")), 1_000);
+      signal.addEventListener("abort", () => {
+        clearTimeout(fallback);
+        reject(signal.reason);
+      }, { once: true });
+    });
+  }) as typeof fetch;
+
+  const started = Date.now();
+  try {
+    await assert.rejects(service.summarize(pricingReviewTranscript), /timed out/i);
+    assert.ok(calls > 0, "the provider must be called with an abortable request");
+    assert.ok(Date.now() - started < 2_000, "fallback models must not turn into an unbounded hang");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousTimeout === undefined) delete process.env.OPENROUTER_TIMEOUT_MS;
+    else process.env.OPENROUTER_TIMEOUT_MS = previousTimeout;
   }
 });
 
