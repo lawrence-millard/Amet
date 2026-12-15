@@ -2,54 +2,75 @@ import Link from "next/link";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-ink text-[#d8d5cc]">
-      <div className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10 text-sm sm:flex-row sm:items-start sm:justify-between">
-        <div className="max-w-sm">
-          <p className="text-base font-semibold text-white">Amet</p>
-          <p className="mt-2 leading-relaxed">
-            Amet is in development and not yet available. This page describes
-            what the first release is being built to do.
-          </p>
+    <footer className="border-t border-line">
+      <div className="mx-auto max-w-app px-6 py-12 lg:px-10">
+        <div className="flex flex-col justify-between gap-8 md:flex-row">
+          <div className="max-w-xs">
+            <p className="font-display text-lead text-ink">
+              Amet<span className="text-accent">.</span>
+            </p>
+            <p className="mt-2 text-ui leading-relaxed text-ink-2">
+              Turn conversations into searchable knowledge and actionable
+              outcomes. In development.
+            </p>
+          </div>
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:gap-16">
+            <div>
+              <h3 className="text-ui-sm font-semibold text-ink">Product</h3>
+              <ul className="mt-3 space-y-2.5">
+                <li>
+                  <Link
+                    className="text-ui text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+                    href="/#how"
+                  >
+                    How it works
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    className="text-ui text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+                    href="/#features"
+                  >
+                    Features
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    className="text-ui text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+                    href="/#waitlist"
+                  >
+                    Waitlist
+                  </Link>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-ui-sm font-semibold text-ink">Legal</h3>
+              <ul className="mt-3 space-y-2.5">
+                <li>
+                  <Link
+                    className="text-ui text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+                    href="/privacy"
+                  >
+                    Privacy
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    className="text-ui text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+                    href="/terms"
+                  >
+                    Terms
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </nav>
         </div>
-        <nav aria-label="Footer">
-          <ul className="flex gap-4 font-medium sm:gap-6">
-            <li>
-              <Link
-                className="inline-block py-1.5 underline decoration-white/30 underline-offset-2 hover:text-white"
-                href="/#features"
-              >
-                Features
-              </Link>
-            </li>
-            <li>
-              <Link
-                className="inline-block py-1.5 underline decoration-white/30 underline-offset-2 hover:text-white"
-                href="/#faq"
-              >
-                FAQ
-              </Link>
-            </li>
-            <li>
-              <Link
-                className="inline-block py-1.5 underline decoration-white/30 underline-offset-2 hover:text-white"
-                href="/privacy"
-              >
-                Privacy
-              </Link>
-            </li>
-            <li>
-              <Link
-                className="inline-block py-1.5 underline decoration-white/30 underline-offset-2 hover:text-white"
-                href="/terms"
-              >
-                Terms
-              </Link>
-            </li>
-          </ul>
-        </nav>
-      </div>
-      <div className="mx-auto max-w-5xl px-6 pb-8 text-xs text-[#b5b2a8]">
-        © 2026 Amet. All rights reserved.
+        <div className="mt-10 flex flex-col justify-between gap-2 border-t border-line pt-6 text-meta text-ink-3 sm:flex-row">
+          <p>© 2026 Amet. All rights reserved.</p>
+          <p>First release, web only. Built carefully.</p>
+        </div>
       </div>
     </footer>
   );

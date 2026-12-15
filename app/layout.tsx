@@ -1,7 +1,22 @@
 import { ClerkProvider } from "@clerk/nextjs";
+import { Inter, Instrument_Serif } from "next/font/google";
 import type { Metadata } from "next";
 
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+});
+
+const display = Instrument_Serif({
+  weight: "400",
+  style: ["normal", "italic"],
+  subsets: ["latin"],
+  variable: "--font-instrument-serif",
+});
+
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
 export const metadata: Metadata = {
   title: {
@@ -23,11 +38,14 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>
-        <ClerkProvider>
-          {children}
-        </ClerkProvider>
+    <html
+      lang="en"
+      className={`${inter.variable} ${display.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="bg-paper font-sans text-ink antialiased">
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <ClerkProvider>{children}</ClerkProvider>
       </body>
     </html>
   );

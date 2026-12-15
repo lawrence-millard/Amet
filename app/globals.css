@@ -1,35 +1,295 @@
+/* ==========================================================================
+   Amet design system — tokens (Tailwind CSS v4)
+   --------------------------------------------------------------------------
+   This file REPLACES app/globals.css as written. It defines the full
+   interface language: typography, colour roles (light + dark), spacing
+   rhythm, radii, elevation, borders, and motion.
+
+   FONTS — Inter (UI, variable 400-600) + Instrument Serif (display, 400).
+   Both are SIL Open Font License via Google Fonts; no paid licence.
+   Load them in app/layout.tsx with next/font/google (self-hosted at build,
+   zero layout shift, no runtime dependency):
+
+     import { Inter, Instrument_Serif } from "next/font/google";
+
+     const inter = Inter({
+       subsets: ["latin"],
+       variable: "--font-inter",
+     });
+     const display = Instrument_Serif({
+       weight: "400",
+       style: ["normal", "italic"],
+       subsets: ["latin"],
+       variable: "--font-instrument-serif",
+     });
+
+     // <html className={`${inter.variable} ${display.variable}`}>
+
+   Dark mode: set data-theme="dark" on <html>. A three-line inline script in
+   app/layout.tsx (before paint) can read localStorage / prefers-color-scheme
+   and set the attribute. Every colour below is a semantic role, so screens
+   never hard-code a hex and dark mode needs no per-component work.
+
+   Colour contrast: all text/background pairs defined here were verified
+   programmatically at WCAG AA (>= 4.5:1) in both themes; see
+   handoffs/AMET-6/README.md for the measured ratios.
+   ========================================================================== */
+
 @import "tailwindcss";
 
+/* --------------------------------------------------------------------------
+   1. Colour roles
+   Raw values live on :root / [data-theme="dark"]; @theme inline exposes them
+   as utilities (bg-paper, text-ink, border-line, bg-accent/10, …) that
+   resolve the variable at the point of use, so they flip with the theme.
+   -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  /* Canvas hierarchy: paper (page) → surface (cards) → surface-2 (insets) */
+  --paper: #f7f6f1;
+  --surface: #ffffff;
+  --surface-2: #f0efe9;
+
+  /* Borders. `line` for the quiet grid; `line-strong` for inputs and
+     things that must read as an edge even without a fill. */
+  --line: #e4e2da;
+  --line-strong: #cfcbbf;
+
+  /* Ink hierarchy. ink = primary text; ink-2 = secondary; ink-3 = meta,
+     timestamps, placeholders. All AA on surface and surface-2. */
+  --ink: #1c2b33;
+  --ink-2: #4f6270;
+  --ink-3: #586c76;
+
+  /* Accent: deep lagoon teal. One accent only — no second brand colour. */
+  --accent: #0e5b58;
+  --accent-strong: #0a4744;      /* hover / pressed fill */
+  --accent-soft: #e4eeeb;        /* tint fills, icon wells, chips */
+  --accent-on: #ffffff;          /* text/icons on an accent fill */
+
+  /* Status. Each pairs *-soft background with the matching text tone. */
+  --positive: #1f7a4e;
+  --positive-soft: #e4f1e9;
+  --warn: #8f5e00;
+  --warn-soft: #fbefd8;
+  --danger: #b3261e;
+  --danger-soft: #fbeae7;
+  --info: #2e5e8c;
+  --info-soft: #e7eff7;
+
+  /* Elevation (light: almost flat; dark: deeper, borders do more work) */
+  --elev-card: 0 1px 2px rgb(28 43 51 / 0.05);
+  --elev-raised: 0 1px 2px rgb(28 43 51 / 0.04), 0 4px 16px rgb(28 43 51 / 0.07);
+  --elev-overlay: 0 2px 6px rgb(28 43 51 / 0.06), 0 12px 32px rgb(28 43 51 / 0.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #101a1f;
+  --surface: #17242b;
+  --surface-2: #1f2f37;
+
+  --line: #2a3b43;
+  --line-strong: #3e545e;
+
+  --ink: #e9edee;
+  --ink-2: #abbcc2;
+  --ink-3: #889ba4;
+
+  /* Teal lifts in dark so it stays a legible link text AND a fill. */
+  --accent: #5eb4aa;
+  --accent-strong: #79c7be;
+  --accent-soft: #1d353a;
+  --accent-on: #0a2321;          /* dark ink on the bright fill */
+
+  --positive: #6cc491;
+  --positive-soft: #1c332b;
+  --warn: #e3b04b;
+  --warn-soft: #332a14;
+  --danger: #e89284;
+  --danger-soft: #3a2320;
+  --info: #8fb5dc;
+  --info-soft: #1c2b39;
+
+  --elev-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elev-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.45);
+  --elev-overlay: 0 2px 6px rgb(0 0 0 / 0.45), 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-on: var(--accent-on);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --shadow-card: var(--elev-card);
+  --shadow-raised: var(--elev-raised);
+  --shadow-overlay: var(--elev-overlay);
+}
+
+/* --------------------------------------------------------------------------
+   2. Typography
+   Inter for everything the user reads and clicks. Instrument Serif only for
+   display moments (landing hero, section headlines, the wordmark) — never
+   below 24px, never in the app's working UI. Use font-display on a heading
+   and font-sans everywhere else.
+   Scale is small on purpose: five working sizes. Weights: 400 body,
+   500 controls/labels, 600 headings. Nothing bolder exists in the system.
+   -------------------------------------------------------------------------- */
+
+@theme inline {
+  --font-sans: var(--font-inter, ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --font-display: var(--font-instrument-serif, Georgia, "Times New Roman",
+    serif);
+}
+
 @theme {
-  --font-sans:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
-  --color-ink: #16232e;
-  --color-ink-soft: #3f5361;
-  --color-accent: #0f5d5c;
-  --color-accent-strong: #0a4746;
-  --color-accent-ink: #0a4746;
-  --color-surface: #f7f6f2;
-  --color-line: #e4e2da;
-}
+  /* name        size / line-height / tracking */
+  --text-meta: 0.75rem;                 /* 12 / 16 — timestamps, badges, hints */
+  --text-meta--line-height: 1rem;
+  --text-ui-sm: 0.8125rem;              /* 13 / 20 — dense labels, small buttons */
+  --text-ui-sm--line-height: 1.25rem;
+  --text-ui: 0.875rem;                  /* 14 / 21 — the working size */
+  --text-ui--line-height: 1.3125rem;
+  --text-body: 1rem;                    /* 16 / 26 — reading paragraphs */
+  --text-body--line-height: 1.625rem;
+  --text-lead: 1.125rem;                /* 18 / 28 — landing sub-heads */
+  --text-lead--line-height: 1.75rem;
+  --text-h3: 1.25rem;                   /* 20 / 28 — card + section headings */
+  --text-h3--line-height: 1.75rem;
+  --text-h3--letter-spacing: -0.01em;
+  --text-h2: 1.5rem;                    /* 24 / 32 — page sections */
+  --text-h2--line-height: 2rem;
+  --text-h2--letter-spacing: -0.015em;
+  --text-h1: 1.875rem;                  /* 30 / 38 — app page titles */
+  --text-h1--line-height: 2.375rem;
+  --text-h1--letter-spacing: -0.02em;
+  --text-display: 3.5rem;               /* 56 / 60 — serif hero (see clamp note) */
+  --text-display--line-height: 1.075;
+  --text-display--letter-spacing: -0.012em;
 
-html {
-  scroll-behavior: smooth;
-}
+  /* Spacing rhythm: Tailwind's default scale IS the system (4px base).
+     Conventions the product holds itself to:
+       page gutter        px-6 (24) → lg:px-10 (40)
+       section rhythm     py-20 (80) mobile, lg:py-28 (112)
+       card padding       p-6 (24); tight cards p-5 (20)
+       list rows          px-5 py-4 (20 / 16)
+       control heights    sm h-8, md h-9, lg h-11
+       gaps               gap-2 inside controls, gap-4 in rows, gap-6 in cards */
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  /* Radii: sm small chips/toggles · md buttons+inputs · lg cards · xl panels */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  /* Layout containers (max-w-app, max-w-reading) */
+  --container-app: 64rem;       /* 1024 — app shell + landing */
+  --container-reading: 44rem;   /* 704 — meeting detail reading column */
+
+  /* --------------------------------------------------------------------------
+     3. Motion
+     What animates: colour (hover/press/focus), opacity, transform, and
+     shadow — nothing else. What never animates: width/height/top/left
+     (layout), scroll position, anything infinite except the two status
+     affordances below (processing dot, indeterminate progress), anything
+     over 320ms, parallax, and content appearing on scroll into view.
+     Durations: 150ms hovers and presses · 200ms enters and fades ·
+     300ms panels and overlays. Stagger, when used at all, is 60ms.
+     -------------------------------------------------------------------------- */
+
+  --ease-out-soft: cubic-bezier(0.25, 1, 0.5, 1);   /* things appearing */
+  --ease-inout-soft: cubic-bezier(0.4, 0, 0.2, 1);  /* things moving */
+
+  --animate-pulse-soft: pulse-soft 2.2s var(--ease-inout-soft) infinite;
+  --animate-progress: progress-slide 1.6s var(--ease-inout-soft) infinite;
+
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  @keyframes progress-slide {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(360%); }
   }
 }
 
-body {
-  background-color: var(--color-surface);
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
+/* --------------------------------------------------------------------------
+   4. Base layer
+   -------------------------------------------------------------------------- */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  /* One focus treatment everywhere: 2px accent outline, 2px offset.
+     Inputs additionally get a soft ring (see component specs). */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Reduced motion: everything settles instantly. The two status loops stop
+     (their meaning is carried by the label text, not the movement). */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+    }
+  }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
+/* --------------------------------------------------------------------------
+   5. Notes for the implementer
+   - Hero fluid size (only place a clamp is needed):
+       className="font-display text-[clamp(2.5rem,6vw,3.5rem)] …"
+   - Numbers that must not jitter (timestamps, durations, counts):
+       add `tabular-nums`.
+   - Old token → new token, for migrating existing screens:
+       ink-soft → ink-2 · surface stays · line stays · accent stays ·
+       accent-ink → accent-strong · text-sm → text-ui · text-lg → text-lead.
+   - Icons: inline SVG, 24px viewBox, 1.5 stroke, round caps/joins, current
+     colour. (Lucide, ISC licence, is an acceptable source for new glyphs.)
+   ========================================================================== */

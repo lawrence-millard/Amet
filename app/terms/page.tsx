@@ -15,22 +15,22 @@ export default function TermsPage() {
       <main className="flex-1">
         <div
           role="note"
-          className="border-b border-[#e0c76a] bg-[#fdf6dd] px-6 py-3 text-center text-sm font-semibold text-[#6b5514]"
+          className="border-b border-warn/30 bg-warn-soft px-6 py-3 text-center text-ui-sm font-semibold text-warn"
         >
           Placeholder, pending legal review
         </div>
         <article className="mx-auto max-w-2xl px-6 py-16">
-          <h1 className="text-3xl font-bold tracking-tight text-ink">
+          <h1 className="text-h1 font-semibold tracking-tight text-ink">
             Terms of service
           </h1>
-          <p className="mt-6 leading-relaxed text-ink-soft">
+          <p className="mt-6 text-body leading-relaxed text-ink-2">
             This page is a placeholder. Amet is in development and is not yet
             available, so there are no terms of service in force yet.
           </p>
-          <p className="mt-4 leading-relaxed text-ink-soft">
-            Terms of service will be published here and reviewed by a
-            qualified legal professional before the first release is made
-            available to anyone.
+          <p className="mt-4 text-body leading-relaxed text-ink-2">
+            Terms of service will be published here and reviewed by a qualified
+            legal professional before the first release is made available to
+            anyone.
           </p>
         </article>
       </main>

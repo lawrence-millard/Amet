@@ -8,6 +8,9 @@ type Status =
   | { state: "success"; message: string }
   | { state: "error"; message: string };
 
+const inputClass =
+  "h-10 w-full rounded-md border border-line-strong bg-surface px-3.5 text-ui text-ink transition-colors duration-150 ease-out-soft placeholder:text-ink-3 hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15";
+
 export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
   const emailId = useId();
   const nameId = useId();
@@ -58,11 +61,12 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
 
   if (status.state === "success") {
     return (
-      <div className="rounded-lg border border-accent/30 bg-white p-5">
-        <p className="font-medium text-accent-strong" role="status">
-          {status.message}
-        </p>
-        <p className="mt-1 text-sm text-ink-soft">
+      <div
+        className="w-full max-w-md rounded-lg border border-positive/25 bg-positive-soft p-5 text-left"
+        role="status"
+      >
+        <p className="text-ui font-semibold text-positive">{status.message}</p>
+        <p className="mt-1 text-ui-sm text-positive">
           No spam — one email when the first release is ready, that&apos;s it.
         </p>
       </div>
@@ -73,11 +77,11 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
 
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-md" noValidate>
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex-1">
           <label
             htmlFor={emailId}
-            className="mb-1 block text-sm font-medium text-ink"
+            className="block text-ui-sm font-medium text-ink"
           >
             Email address
           </label>
@@ -89,16 +93,15 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             required
             maxLength={254}
             placeholder="you@company.com"
-            className="w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-ink-soft/60 focus:border-accent"
+            className={`mt-2 ${inputClass}`}
           />
         </div>
-        <div className="sm:w-40">
+        <div className="sm:w-44">
           <label
             htmlFor={nameId}
-            className="mb-1 block text-sm font-medium text-ink"
+            className="block text-ui-sm font-medium text-ink"
           >
-            Name{" "}
-            <span className="font-normal text-ink-soft">(optional)</span>
+            Name <span className="font-normal text-ink-3">(optional)</span>
           </label>
           <input
             id={nameId}
@@ -107,23 +110,38 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             autoComplete="name"
             maxLength={100}
             placeholder="Alex"
-            className="w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-ink-soft/60 focus:border-accent"
+            className={`mt-2 ${inputClass}`}
           />
         </div>
       </div>
       <button
         type="submit"
         disabled={submitting}
-        className="mt-4 w-full rounded-md bg-accent px-5 py-2.5 font-semibold text-white hover:bg-accent-strong disabled:opacity-70 sm:w-auto"
+        className="mt-4 inline-flex h-9 items-center justify-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px disabled:pointer-events-none disabled:opacity-50 sm:w-auto cursor-pointer"
       >
         {submitting ? "Joining…" : "Join the waitlist"}
       </button>
-      <p className="mt-3 text-sm text-ink-soft">
+      <p className="mt-3 text-meta text-ink-3">
         One email when the first release is ready. No spam, and you can ask us
         to remove you at any time.
       </p>
       {status.state === "error" && (
-        <p className="mt-1 text-sm text-[#a03a2f]" role="alert">
+        <p className="mt-1.5 flex items-center gap-1.5 text-meta text-danger" role="alert">
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="6" cy="6" r="5.25" stroke="currentColor" strokeWidth="1.25" />
+            <path
+              d="M6 3.4v3.1M6 8.3v.2"
+              stroke="currentColor"
+              strokeWidth="1.25"
+              strokeLinecap="round"
+            />
+          </svg>
           {status.message}
         </p>
       )}
