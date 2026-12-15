@@ -15,8 +15,13 @@
  */
 export const MAX_CLUSTERED_SEGMENTS = 800;
 
-/** Most speakers the bounded path will separate in one meeting. */
-export const MAX_SPEAKERS = 6;
+/**
+ * Safety valve on the number of provisional speaker centroids the bounded path
+ * may open before merging. It is not a speaker limit: centroids closer than
+ * the threshold are merged after seeding, so the number of labels is
+ * discovered from the audio.
+ */
+export const MAX_PROVISIONAL_CENTROIDS = 24;
 
 /** Cosine distance below which two voices are treated as the same speaker. */
 export const DEFAULT_SPEAKER_DISTANCE_THRESHOLD = 0.35;
@@ -112,18 +117,20 @@ function clusterIncremental(vectors: number[][], threshold: number): number[] {
 
   for (let i = 0; i < vectors.length; i++) {
     const nearest = nearestCentroid(vectors[i], centroids);
-    if (nearest.index === -1 || nearest.distance > threshold) {
-      if (centroids.length < MAX_SPEAKERS) {
-        centroids.push([...vectors[i]]);
-        clusterOf[i] = centroids.length - 1;
-        continue;
-      }
+    if (
+      (nearest.index === -1 || nearest.distance > threshold) &&
+      centroids.length < MAX_PROVISIONAL_CENTROIDS
+    ) {
+      centroids.push([...vectors[i]]);
+      clusterOf[i] = centroids.length - 1;
+      continue;
     }
-    clusterOf[i] = nearest.index;
+    clusterOf[i] = nearest.index === -1 ? 0 : nearest.index;
   }
 
-  // One refinement pass: recompute centroids from their members, drop
-  // clusters that ended up with a single segment, then reassign.
+  // Refinement: drop single-segment clusters, merge centroids that ended up
+  // within the same-speaker threshold (greedy seeding can over-split a
+  // voice), then reassign every segment to the nearest surviving centroid.
   for (let pass = 0; pass < 2; pass++) {
     const members = new Map<number, number[]>();
     clusterOf.forEach((cluster, index) => {
@@ -132,23 +139,48 @@ function clusterIncremental(vectors: number[][], threshold: number): number[] {
       else members.set(cluster, [index]);
     });
 
-    const keep = [...members.entries()]
-      .filter(([, list]) => list.length > 1)
-      .map(([cluster]) => cluster);
-    const live = keep.length > 0 ? keep : [...members.keys()];
+    const kept = [...members.entries()].filter(([, list]) => list.length > 1);
+    const groups = (kept.length > 0 ? kept : [...members.entries()]).map(
+      ([, list]) => list,
+    );
+    const merged = mergeGroups(groups, vectors, threshold);
 
     centroids.length = 0;
-    for (const cluster of live) {
-      centroids.push(centroidOf(members.get(cluster)!.map((i) => vectors[i])));
+    for (const group of merged) {
+      centroids.push(centroidOf(group.map((index) => vectors[index])));
     }
-
     for (let i = 0; i < vectors.length; i++) {
-      const nearest = nearestCentroid(vectors[i], centroids);
-      clusterOf[i] = nearest.index;
+      clusterOf[i] = nearestCentroid(vectors[i], centroids).index;
     }
   }
 
   return clusterOf;
+}
+
+/** Merge groups whose centroids are within `threshold`, average linkage. */
+function mergeGroups(
+  groups: number[][],
+  vectors: number[][],
+  threshold: number,
+): number[][] {
+  const merged = groups.map((group) => [...group]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < merged.length && !changed; i++) {
+      for (let j = i + 1; j < merged.length; j++) {
+        const a = centroidOf(merged[i].map((index) => vectors[index]));
+        const b = centroidOf(merged[j].map((index) => vectors[index]));
+        if (cosineDistance(a, b) <= threshold) {
+          merged[i] = merged[i].concat(merged[j]);
+          merged.splice(j, 1);
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  return merged;
 }
 
 function centroidOf(vectors: number[][]): number[] {

@@ -160,6 +160,22 @@ test("very long transcripts still separate interleaved turns", () => {
   }
 });
 
+test("a long transcript with eight voices keeps eight speakers", () => {
+  const voices = Array.from({ length: 8 }, (_, i) => unitVector(500 + i));
+  // 1,200 segments round-robin across eight voices: past the exact-clustering
+  // cap, so the bounded path must discover eight speakers, not six.
+  const embeddings: number[][] = [];
+  for (let i = 0; i < 1200; i++) {
+    embeddings.push(voice(voices[i % 8], 6000 + i, 0.06));
+  }
+
+  const labels = assignSpeakerLabels(embeddings);
+  assert.equal(new Set(labels).size, 8);
+  for (let i = 0; i < labels.length; i++) {
+    assert.equal(labels[i], `Speaker ${(i % 8) + 1}`, `segment ${i}`);
+  }
+});
+
 test("a long single-voice transcript stays one speaker", () => {
   const solo = unitVector(15);
   const embeddings = Array.from({ length: 2000 }, (_, i) =>
