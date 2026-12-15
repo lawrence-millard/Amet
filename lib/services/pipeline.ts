@@ -412,6 +412,14 @@ async function processSummary(meetingId: string, jobId: string) {
 
   await guardActive(meetingId, jobId);
 
+  // Replace existing action items so a retried or repeated summary job
+  // doesn't duplicate them
+  await db
+    .delete(schema.actionItems)
+    .where(eq(schema.actionItems.meetingId, meetingId));
+
+  await guardActive(meetingId, jobId);
+
   // Store action items
   if (result.actionItems.length > 0) {
     for (const item of result.actionItems) {
