@@ -151,9 +151,9 @@ export default function UploadPage() {
       }
 
       // Step 3: Commit the upload — tells the server the audio is fully uploaded
-      // and ready for transcription. For paste meetings this is a no-op (they
-      // are already committed at creation).
-      if (mode === "upload") {
+      // and ready for transcription. Skip for fake-upload URLs (dev/test mode)
+      // and paste meetings (already committed at creation).
+      if (mode === "upload" && data.uploadUrl?.startsWith("http")) {
         const commitRes = await fetch(`/api/meetings/${meetingId}/commit`, {
           method: "POST",
         });

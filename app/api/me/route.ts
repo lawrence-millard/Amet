@@ -56,19 +56,27 @@ export async function DELETE() {
     }
   }
 
-  // 3. Delete all storage objects. Track failures so we can report orphaned
-  //    keys rather than silently losing them.
-  const orphanedKeys: string[] = [];
+  // 3. Delete all storage objects before purging database rows.
+  //    If any deletion fails, abort here — the meeting rows still hold the
+  //    keys so a retry can find them. Never remove the key reference before
+  //    confirming the object is gone.
+  const failedKeys: string[] = [];
   for (const m of allMeetings) {
     if (m.audioR2Key) {
       try {
         await storage().delete(m.audioR2Key);
       } catch {
-        // Object may already be gone, or the storage backend is unreachable.
-        // Record the key so the caller knows it may still exist.
-        orphanedKeys.push(m.audioR2Key);
+        failedKeys.push(m.audioR2Key);
       }
     }
+  }
+
+  if (failedKeys.length > 0) {
+    console.error(`[delete-account] Storage deletion failed for ${failedKeys.length} key(s) for user ${dbId}:`, failedKeys);
+    return NextResponse.json({
+      ok: false,
+      error: `Could not delete ${failedKeys.length} recording(s) from storage. Your account data has not been purged. Please try again.`,
+    }, { status: 502 });
   }
 
   // 4. Purge all child rows for all user meetings
@@ -117,10 +125,6 @@ export async function DELETE() {
   const warnings: string[] = [];
   if (!clerkDeleted) {
     warnings.push("Identity deletion may need a retry. Contact support if this persists.");
-  }
-  if (orphanedKeys.length > 0) {
-    warnings.push(`${orphanedKeys.length} recording(s) could not be confirmed deleted from storage. Their keys have been logged.`);
-    console.error(`[delete-account] Orphaned storage keys for user ${dbId}:`, orphanedKeys);
   }
 
   if (warnings.length > 0) {

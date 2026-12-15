@@ -12,6 +12,13 @@ import { storage } from "@/lib/services";
 
 const MAX_SIZE_BYTES = 120 * 1024 * 1024; // 120 MB
 
+class RaceError extends Error {
+  constructor() {
+    super("Race");
+    this.name = "RaceError";
+  }
+}
+
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -66,40 +73,59 @@ export async function POST(
     );
   }
 
-  // Atomically transition from awaiting_upload to uploaded.
-  // The conditional WHERE ensures only one concurrent commit succeeds.
-  const [updated] = await db
-    .update(schema.meetings)
-    .set({
-      status: "uploaded",
-      audioSizeBytes: meta.contentLength,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(schema.meetings.id, id),
-        eq(schema.meetings.status, "awaiting_upload"),
-      ),
-    )
-    .returning({ id: schema.meetings.id });
+  // Atomically transition from awaiting_upload to uploaded and enqueue
+  // the transcription job in one transaction. If either step fails, the
+  // meeting stays in awaiting_upload and the caller can retry.
+  let jobCreated = false;
+  try {
+    await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(schema.meetings)
+        .set({
+          status: "uploaded",
+          audioSizeBytes: meta.contentLength,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(schema.meetings.id, id),
+            eq(schema.meetings.status, "awaiting_upload"),
+          ),
+        )
+        .returning({ id: schema.meetings.id });
 
-  if (!updated) {
-    // Another commit won the race, or status already changed
-    const current = await db.query.meetings.findFirst({
-      where: eq(schema.meetings.id, id),
+      if (!updated) {
+        // Another commit won the race
+        throw new RaceError();
+      }
+
+      await tx.insert(schema.processingJobs).values({
+        meetingId: id,
+        jobType: "transcription",
+        status: "pending",
+      });
+
+      jobCreated = true;
     });
-    return NextResponse.json(
-      { ok: false, error: `Meeting is already in status '${current?.status ?? "unknown"}'.` },
-      { status: 409 },
-    );
+  } catch (err) {
+    if (err instanceof RaceError) {
+      const current = await db.query.meetings.findFirst({
+        where: eq(schema.meetings.id, id),
+      });
+      return NextResponse.json(
+        { ok: false, error: `Meeting is already in status '${current?.status ?? "unknown"}'.` },
+        { status: 409 },
+      );
+    }
+    throw err;
   }
 
-  // Enqueue the transcription job
-  await db.insert(schema.processingJobs).values({
-    meetingId: id,
-    jobType: "transcription",
-    status: "pending",
-  });
+  if (!jobCreated) {
+    return NextResponse.json(
+      { ok: false, error: "Failed to commit upload. Please try again." },
+      { status: 500 },
+    );
+  }
 
   return NextResponse.json({
     ok: true,
