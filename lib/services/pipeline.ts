@@ -291,6 +291,20 @@ async function processTranscription(meetingId: string, jobId: string) {
   }
 
   const audioKey = meeting.audioR2Key ?? "";
+
+  // Duration is written only after every segment is stored. Together with a
+  // saved segment it is the durable checkpoint that lets a requeued completion
+  // retry skip transcription and repeat only the idempotent storage deletion.
+  if (meeting.audioDurationSeconds !== null) {
+    const savedSegment = await db.query.transcriptSegments.findFirst({
+      where: (s, { eq }) => eq(s.meetingId, meetingId),
+    });
+    if (savedSegment) {
+      if (audioKey) await storage().delete(audioKey);
+      return;
+    }
+  }
+
   const audio = await downloadAudioForTranscription(audioKey);
 
   try {

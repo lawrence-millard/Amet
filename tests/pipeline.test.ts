@@ -176,6 +176,7 @@ test("transcription: deletes stored audio and its temp copy after segments persi
   const fakeTranscriber = transcription();
   const originalDelete = store.delete.bind(store);
   let submittedPath = "";
+  let submitCount = 0;
 
   await store.put(audioKey, Buffer.from("fake-audio"), "audio/mp3");
   await db!.insert(schema.meetings).values({
@@ -195,6 +196,8 @@ test("transcription: deletes stored audio and its temp copy after segments persi
 
   setTranscriptionService({
     async submit(key, language) {
+      submitCount++;
+      if (!store.has(audioKey)) throw new Error("source audio missing");
       submittedPath = key;
       return fakeTranscriber.submit(key, language);
     },
@@ -219,6 +222,13 @@ test("transcription: deletes stored audio and its temp copy after segments persi
 
     const { access } = await import("node:fs/promises");
     await assert.rejects(access(submittedPath), "the downloaded temp copy should be unlinked");
+
+    await db!.update(schema.processingJobs)
+      .set({ status: "pending", completedAt: null, updatedAt: new Date() })
+      .where(eq(schema.processingJobs.meetingId, mId));
+    const completionRetry = await processNextJob(mId);
+    assert.equal(completionRetry?.status, "completed");
+    assert.equal(submitCount, 1, "a completion retry must resume from the saved transcript checkpoint");
   } finally {
     if (previousFakeSetting === undefined) delete process.env.FAKE_SERVICES;
     else process.env.FAKE_SERVICES = previousFakeSetting;
