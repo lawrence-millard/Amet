@@ -1,6 +1,6 @@
 // ─── Processing pipeline — orchestrates transcription, summary, action items ──
 
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { unlink } from "node:fs/promises";
 import { db, schema } from "@/db";
 import { storage, transcription, ai, uploadLimitBytes } from "./index";
@@ -177,15 +177,60 @@ export async function processNextJob(
       };
     }
 
-    // Mark job as completed — only if still running
-    await db
-      .update(schema.processingJobs)
-      .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")));
+    const completed = await db.transaction(async (tx) => {
+      // Match deletion's lock order so completion and purge cannot deadlock.
+      const [activeMeeting] = await tx
+        .select({ id: schema.meetings.id })
+        .from(schema.meetings)
+        .where(and(eq(schema.meetings.id, meetingId), isNull(schema.meetings.deletedAt)))
+        .for("update");
+      if (!activeMeeting) return false;
+
+      const [updated] = await tx
+        .update(schema.processingJobs)
+        .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")))
+        .returning({ id: schema.processingJobs.id });
+      if (!updated) return false;
+
+      // Completion and the next stage commit together. A failed enqueue leaves
+      // the parent running so the existing catch path makes it retryable.
+      const nextJobType = job.jobType === "transcription"
+        ? "summary"
+        : job.jobType === "summary"
+          ? "action_items"
+          : null;
+      if (nextJobType) {
+        const [existing] = await tx
+          .select({ id: schema.processingJobs.id })
+          .from(schema.processingJobs)
+          .where(
+            and(
+              eq(schema.processingJobs.meetingId, meetingId),
+              eq(schema.processingJobs.jobType, nextJobType),
+            ),
+          )
+          .limit(1);
+        if (!existing) {
+          await tx.insert(schema.processingJobs).values({
+            meetingId,
+            jobType: nextJobType,
+            status: "pending",
+          });
+        }
+      } else if (job.jobType === "action_items") {
+        await tx
+          .update(schema.meetings)
+          .set({ status: "completed", updatedAt: new Date() })
+          .where(and(eq(schema.meetings.id, meetingId), isNull(schema.meetings.deletedAt)));
+      }
+
+      return true;
+    });
 
     return {
       jobType: job.jobType,
-      status: "completed",
+      status: completed ? "completed" : "cancelled",
       attempt: job.attempt,
     };
   } catch (error) {

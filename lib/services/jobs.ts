@@ -1,8 +1,7 @@
 // ─── Single job execution, shared by the local worker and the cron drain ────
 //
-// Claims the oldest pending job, runs it, and applies the same follow-ups in
-// both places: transcription completion enqueues summary and action items,
-// action-item completion marks the meeting completed.
+// Claims the oldest pending job and runs it. Completion, dependent-stage
+// enqueueing, and meeting completion are transactional in the pipeline.
 
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -86,37 +85,6 @@ async function runClaimedJob(claimed: ClaimedJob): Promise<JobRun> {
       attempt: claimed.attempt,
       lastError: null,
     };
-  }
-
-  // Each dependent stage is queued only after its predecessor completes. This
-  // keeps overlapping drains from running summary and action items concurrently.
-  if (result.status === "completed" && result.jobType === "transcription") {
-    await db.insert(schema.processingJobs).values({
-      meetingId: claimed.meetingId,
-      jobType: "summary",
-      status: "pending",
-    });
-  }
-
-  if (result.status === "completed" && result.jobType === "summary") {
-    await db.insert(schema.processingJobs).values({
-      meetingId: claimed.meetingId,
-      jobType: "action_items",
-      status: "pending",
-    });
-  }
-
-  // Last stage done: the meeting itself is complete (unless it was deleted).
-  if (result.jobType === "action_items" && result.status === "completed") {
-    const current = await db.query.meetings.findFirst({
-      where: (m, { eq: e }) => e(m.id, claimed.meetingId),
-    });
-    if (current && !current.deletedAt) {
-      await db
-        .update(schema.meetings)
-        .set({ status: "completed", updatedAt: new Date() })
-        .where(eq(schema.meetings.id, claimed.meetingId));
-    }
   }
 
   return {

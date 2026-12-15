@@ -73,28 +73,6 @@ export async function POST(
     });
   }
 
-  // Chain: after transcription, create summary + action_items jobs
-  if (result.jobType === "transcription" && result.status === "completed") {
-    await db.insert(schema.processingJobs).values({
-      meetingId: id,
-      jobType: "summary",
-      status: "pending",
-    });
-    await db.insert(schema.processingJobs).values({
-      meetingId: id,
-      jobType: "action_items",
-      status: "pending",
-    });
-  }
-
-  // If summary done, mark meeting completed
-  if (result.jobType === "action_items" && result.status === "completed") {
-    await db
-      .update(schema.meetings)
-      .set({ status: "completed", updatedAt: new Date() })
-      .where(eq(schema.meetings.id, id));
-  }
-
   return NextResponse.json({
     ok: true,
     job: result,
