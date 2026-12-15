@@ -13,8 +13,9 @@ Amet is in development and not yet available.
 - Drizzle ORM with PostgreSQL (postgres-js driver)
 - Clerk (email + password authentication)
 - Cloudflare R2 (or S3-compatible) for audio storage
-- AssemblyAI for transcription
-- Anthropic Claude for AI summaries
+- Local Whisper (faster-whisper) for transcription
+- OpenRouter free models for AI summaries
+- speechbrain ECAPA embeddings for offline speaker diarisation
 
 ## Local development
 
@@ -99,6 +100,35 @@ to the signed-in user; accessing another user's meeting returns 404.
 Failed jobs retry automatically with exponential backoff (up to 3 attempts).
 Failed meetings show a retry button.
 
+## Speaker diarisation
+
+Transcription labels every segment with its speaker, offline and without an
+API key. After Whisper produces segments, `lib/services/speaker_embed.py`
+computes one speechbrain ECAPA speaker embedding per segment (downloaded once
+from Hugging Face, then cached in `.venv/models/ecapa`) and
+`lib/services/diarisation.ts` clusters those embeddings with average-linkage
+agglomerative clustering on cosine distance. Segments are labelled
+`Speaker 1`, `Speaker 2`, … in order of first appearance, so reruns of the same
+audio produce the same labels.
+
+- `DIARISATION=off` skips labelling (segments then carry a null speaker).
+- `DIARISATION_THRESHOLD` overrides the cosine distance below which two
+  voices are treated as the same speaker (default `0.35`).
+- `SPEAKER_MODEL_DIR` overrides where the model is cached.
+
+The Python environment needs `faster-whisper`, `speechbrain`, `torch` and
+`torchaudio`. Install CPU builds and pin PyAV, since faster-whisper 1.2 calls
+a PyAV API that 17+ removed:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install speechbrain faster-whisper "av==16.0.0"
+```
+
+If the embedder fails, the transcript is kept with null speaker labels and the
+failure is logged; it never silently collapses everyone into one speaker.
+
 ## Tests
 
 ```sh
@@ -107,6 +137,10 @@ pnpm test:pipeline
 
 # Waitlist integration + unit tests (needs running app)
 pnpm test:waitlist
+
+# Rate limits and diarisation (no database needed)
+pnpm test:ratelimit
+pnpm test:diarisation
 
 # Unit tests only
 pnpm test:unit
