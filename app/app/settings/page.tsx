@@ -88,7 +88,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
-              className="mt-4 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger-soft cursor-pointer"
+              className="mt-4 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger/10 cursor-pointer"
             >
               Delete account
             </button>
@@ -102,7 +102,7 @@ export default function SettingsPage() {
                 value={deleteText}
                 onChange={(e) => setDeleteText(e.target.value)}
                 placeholder="delete my account"
-                className="h-10 w-full max-w-xs rounded-md border border-danger/30 bg-surface px-3 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft focus:border-danger focus:outline-none"
+                className="h-10 w-full max-w-xs rounded-md border border-danger/30 bg-surface px-3 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-danger/50 focus:border-danger focus:outline-none focus:ring-[3px] focus:ring-danger/15"
                 disabled={deleting}
               />
               <div className="flex items-center gap-2">
@@ -114,7 +114,7 @@ export default function SettingsPage() {
                     setDeleteError(null);
                   }}
                   disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md border border-line bg-surface px-4 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-4 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -122,7 +122,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleDeleteAccount}
                   disabled={deleting || deleteText !== "delete my account"}
-                  className="inline-flex h-9 items-center rounded-md bg-danger px-4 text-ui font-medium text-white transition-colors duration-150 ease-out-soft hover:opacity-90 cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-md bg-danger px-4 text-ui font-medium text-danger-on transition-colors duration-150 ease-out-soft hover:bg-danger-strong cursor-pointer disabled:pointer-events-none disabled:opacity-50"
                 >
                   {deleting ? "Deleting…" : "Delete my account"}
                 </button>

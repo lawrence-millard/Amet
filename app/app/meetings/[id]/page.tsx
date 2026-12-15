@@ -323,7 +323,7 @@ export default function MeetingDetailPage() {
             <div className="relative group">
               <button
                 type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
                 onClick={() => handleExport("md")}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -332,7 +332,7 @@ export default function MeetingDetailPage() {
                 </svg>
                 Export
               </button>
-              <div className="pointer-events-none absolute right-0 top-full z-10 pt-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
+              <div className="pointer-events-none absolute right-0 top-full z-10 pt-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
                 <div className="rounded-lg border border-line bg-surface px-1 py-1 shadow-raised">
                   <button
                     onClick={() => handleExport("md")}
@@ -368,7 +368,7 @@ export default function MeetingDetailPage() {
                   type="button"
                   onClick={() => setConfirmDelete(false)}
                   disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md border border-line bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -376,7 +376,7 @@ export default function MeetingDetailPage() {
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md bg-danger px-3 text-ui-sm font-medium text-white transition-colors duration-150 ease-out-soft hover:opacity-90 cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-md bg-danger px-3 text-ui-sm font-medium text-danger-on transition-colors duration-150 ease-out-soft hover:bg-danger-strong cursor-pointer disabled:opacity-50"
                 >
                   {deleting ? "Deleting…" : "Confirm"}
                 </button>
@@ -686,7 +686,7 @@ export default function MeetingDetailPage() {
                       value={askQuestion}
                       onChange={(e) => setAskQuestion(e.target.value)}
                       placeholder="What was decided about the Q4 roadmap?"
-                      className="h-11 flex-1 rounded-md border border-line bg-surface px-4 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft focus:border-accent focus:outline-none"
+                      className="h-11 flex-1 rounded-md border border-line-strong bg-surface px-4 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
                       disabled={askLoading}
                     />
                     <button

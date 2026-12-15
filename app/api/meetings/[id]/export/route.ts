@@ -176,32 +176,41 @@ async function servePdf(
     const f = opts?.font ?? font;
     const s = opts?.size ?? fontSize;
     const c = opts?.color ?? darkGrey;
-    // Strip characters outside WinAnsi (0-255) that Helvetica can't encode.
-    // Non-Latin scripts, emoji, and special symbols are replaced with "?".
-    const safe = text.replace(/[^\x00-\xFF]/g, "?");
-    // Word-wrap long lines
-    const words = safe.split(" ");
-    let line = "";
-    for (const word of words) {
-      const test = line ? line + " " + word : word;
-      const w = f.widthOfTextAtSize(test, s);
-      if (w > contentWidth && line) {
+    // Newlines can't be encoded by WinAnsi drawText — treat them as
+    // paragraph separators and word-wrap each part on its own.
+    for (const part of text.split(/\r?\n/)) {
+      if (!part.trim()) {
+        y -= lineHeight;
+        continue;
+      }
+      // Strip characters outside WinAnsi (0-255) that Helvetica can't encode,
+      // plus control characters. Non-Latin scripts, emoji, and special
+      // symbols are replaced with "?".
+      const safe = part.replace(/[^\x20-\xFF]/g, "?");
+      // Word-wrap long lines
+      const words = safe.split(" ");
+      let line = "";
+      for (const word of words) {
+        const test = line ? line + " " + word : word;
+        const w = f.widthOfTextAtSize(test, s);
+        if (w > contentWidth && line) {
+          if (y < margin) {
+            page = newPage();
+          }
+          page.drawText(line, { x: margin, y, size: s, font: f, color: c });
+          y -= lineHeight;
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
         if (y < margin) {
           page = newPage();
         }
         page.drawText(line, { x: margin, y, size: s, font: f, color: c });
         y -= lineHeight;
-        line = word;
-      } else {
-        line = test;
       }
-    }
-    if (line) {
-      if (y < margin) {
-        page = newPage();
-      }
-      page.drawText(line, { x: margin, y, size: s, font: f, color: c });
-      y -= lineHeight;
     }
   }
 
