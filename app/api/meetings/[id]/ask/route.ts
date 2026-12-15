@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { checkUserRateLimit } from "@/lib/api-rate-limit";
 import { ai } from "@/lib/services";
 
 export async function POST(
@@ -16,6 +17,9 @@ export async function POST(
 ) {
   const { dbId } = await requireUser();
   const { id } = await params;
+
+  const limited = checkUserRateLimit(dbId, "ask");
+  if (limited) return limited;
 
   // Scope to this user
   const meeting = await db.query.meetings.findFirst({

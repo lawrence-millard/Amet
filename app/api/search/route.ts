@@ -8,9 +8,13 @@ import { NextResponse } from "next/server";
 import { sql, eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { checkUserRateLimit } from "@/lib/api-rate-limit";
 
 export async function GET(request: Request) {
   const { dbId } = await requireUser();
+
+  const limited = checkUserRateLimit(dbId, "search");
+  if (limited) return limited;
 
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim();

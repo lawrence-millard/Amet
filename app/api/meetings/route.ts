@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { checkUserRateLimit } from "@/lib/api-rate-limit";
 import { storage } from "@/lib/services";
 import { v4 as uuid } from "uuid";
 
@@ -52,6 +53,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const { dbId } = await requireUser();
+
+  const limited = checkUserRateLimit(dbId, "upload");
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {
