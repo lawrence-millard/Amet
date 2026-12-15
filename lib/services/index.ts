@@ -8,6 +8,9 @@ import { FakeTranscriptionService } from "./transcription.fake";
 import { OpenRouterAIService } from "./ai";
 import { FakeAIService } from "./ai.fake";
 
+// Start the background job worker
+import "./worker";
+
 let _storage: StorageService | null = null;
 let _transcription: TranscriptionService | null = null;
 let _ai: AIService | null = null;

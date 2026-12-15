@@ -81,30 +81,21 @@ export default function MeetingDetailPage() {
     fetchData();
   }, [fetchData]);
 
-  // Poll and auto-advance when processing
+  // Poll when processing (worker handles the actual work)
   useEffect(() => {
     if (!data) return;
     const status = data.meeting.status;
     if (status === "uploaded" || status === "processing") {
-      // Check if there are pending jobs — if so, trigger processing
-      const hasPending = data.jobs?.some((j) => j.status === "pending");
-      if (hasPending) {
-        fetch(`/api/meetings/${id}/process`, { method: "POST" })
-          .then(() => fetchData())
-          .catch(() => fetchData());
-      } else {
-        const interval = setInterval(fetchData, 3000);
-        return () => clearInterval(interval);
-      }
+      const interval = setInterval(fetchData, 3000);
+      return () => clearInterval(interval);
     }
-  }, [data, fetchData, id]);
+  }, [data, fetchData]);
 
   const handleRetry = async () => {
     setRetrying(true);
     try {
       await fetch(`/api/meetings/${id}/retry`, { method: "POST" });
-      // Trigger processing
-      await fetch(`/api/meetings/${id}/process`, { method: "POST" });
+      // Worker picks up pending jobs automatically
       await fetchData();
     } catch {
       // ignore
@@ -120,15 +111,6 @@ export default function MeetingDetailPage() {
         body: JSON.stringify({ done: !done }),
       });
       if (res.ok) fetchData();
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleProcessUpload = async () => {
-    try {
-      await fetch(`/api/meetings/${id}/process`, { method: "POST" });
-      fetchData();
     } catch {
       // ignore
     }
@@ -193,9 +175,7 @@ export default function MeetingDetailPage() {
         <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <p className="font-medium">Processing your meeting…</p>
           <p className="mt-1 text-amber-700">
-            {meeting.status === "uploaded"
-              ? "Click the button below to start processing."
-              : "We're transcribing and generating your summary. This page updates automatically."}
+            We&apos;re transcribing and generating your summary. This page updates automatically.
           </p>
           {jobs.map((j) => (
             <p key={j.id} className="mt-1 text-xs text-amber-600">
@@ -203,14 +183,6 @@ export default function MeetingDetailPage() {
               {j.lastError ? ` (attempt ${j.attempt}: ${j.lastError})` : ""}
             </p>
           ))}
-          {meeting.status === "uploaded" && (
-            <button
-              onClick={handleProcessUpload}
-              className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong transition-colors cursor-pointer"
-            >
-              Start processing
-            </button>
-          )}
         </div>
       )}
 

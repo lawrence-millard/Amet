@@ -149,6 +149,18 @@ export async function POST(request: Request) {
 
   // Create processing jobs
   if (sourceType === "paste") {
+    // Materialize pasted text as transcript segments so AI jobs can read them.
+    if (pastedTranscript) {
+      await db.insert(schema.transcriptSegments).values({
+        meetingId,
+        segmentIndex: 0,
+        speakerLabel: null,
+        startTimeSeconds: 0,
+        endTimeSeconds: 0,
+        text: pastedTranscript,
+      });
+    }
+
     // For paste, create summary + action_items jobs (skip transcription)
     await db.insert(schema.processingJobs).values({
       meetingId,

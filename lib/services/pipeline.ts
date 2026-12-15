@@ -173,7 +173,11 @@ async function processTranscription(meetingId: string, _jobId: string) {
 
   if (!result) throw new Error("Transcription timed out");
 
-  // Store segments
+  // Delete existing segments (idempotent retry) then store new ones
+  await db
+    .delete(schema.transcriptSegments)
+    .where(eq(schema.transcriptSegments.meetingId, meetingId));
+
   let idx = 0;
   for (const seg of result.segments) {
     await db.insert(schema.transcriptSegments).values({

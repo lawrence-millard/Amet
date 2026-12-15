@@ -146,14 +146,8 @@ export default function UploadPage() {
         // fake-upload:// URLs skip the upload step (fake storage)
       }
 
-      // Step 3: Start processing in the background
-      try {
-        await fetch(`/api/meetings/${meetingId}/process`, {
-          method: "POST",
-        });
-      } catch {
-        // Processing will be retried — non-blocking
-      }
+      // Step 3: Processing will be picked up by the background worker.
+      // No need to call /process — the worker polls for pending jobs.
 
       router.push(`/app/meetings/${meetingId}`);
     } catch (err) {

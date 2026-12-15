@@ -39,7 +39,7 @@ Respond with ONLY valid JSON (no markdown, no code fences, no other text). The J
 
 Keep each heading's content to 1-3 short sentences. Extract only concrete action items. If no owner is mentioned, ownerHint must be null.`;
 
-    const userMessage = `Meeting transcript:\n\n${transcript.slice(0, 15000)}`;
+    const userMessage = `Meeting transcript:\n\n${transcript}`;
 
     // Try each model in the fallback list until one works
     let lastError: Error | null = null;
