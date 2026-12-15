@@ -3,7 +3,9 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { StatusBadge } from "@/components/StatusBadge";
 
 interface MeetingData {
   meeting: {
@@ -49,6 +51,23 @@ interface MeetingData {
 
 type Tab = "summary" | "transcript" | "actions";
 
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: "summary", label: "Summary" },
+  { key: "transcript", label: "Transcript" },
+];
+
+const JOB_LABELS: Record<string, string> = {
+  transcription: "Transcribing audio",
+  summary: "Writing the summary",
+  action_items: "Extracting action items",
+};
+
+const JOB_ORDER: Record<string, number> = {
+  transcription: 0,
+  summary: 1,
+  action_items: 2,
+};
+
 export default function MeetingDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -59,6 +78,7 @@ export default function MeetingDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("summary");
   const [retrying, setRetrying] = useState(false);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -116,272 +136,458 @@ export default function MeetingDetailPage() {
     }
   };
 
+  const activateTab = (next: Tab) => {
+    setTab(next);
+  };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const keys = Object.keys(TABS_KEYS) as Tab[];
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % keys.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (index - 1 + keys.length) % keys.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = keys.length - 1;
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = keys[nextIndex];
+    activateTab(next);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-6 py-16">
-        <p className="text-ink-soft">Loading…</p>
+      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
+        <p className="text-ui text-ink-2">Loading…</p>
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="mx-auto max-w-5xl px-6 py-16">
-        <p className="text-ink-soft">{error ?? "Meeting not found."}</p>
+      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
+        <p className="text-ui text-ink-2">{error ?? "Meeting not found."}</p>
         <button
           onClick={() => router.push("/app")}
-          className="mt-4 text-sm font-medium text-accent hover:text-accent-strong cursor-pointer"
+          className="mt-4 text-ui-sm font-medium text-accent transition-colors duration-150 ease-out-soft hover:text-accent-strong cursor-pointer"
         >
-          ← Back to meetings
+          All meetings
         </button>
       </div>
     );
   }
 
   const { meeting, jobs, transcript, summary, actions } = data;
-  const isProcessing = meeting.status === "uploaded" || meeting.status === "processing";
+  const isProcessing =
+    meeting.status === "uploaded" || meeting.status === "processing";
   const isFailed = meeting.status === "failed";
+  const sortedJobs = [...jobs].sort(
+    (a, b) => (JOB_ORDER[a.jobType] ?? 9) - (JOB_ORDER[b.jobType] ?? 9),
+  );
+  const openActions = actions.filter((a) => !a.done).length;
+  const tabs: Array<{ key: Tab; label: string; count?: number }> = [
+    ...TABS,
+    { key: "actions", label: "Actions", count: openActions },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-6">
-      {/* Header */}
-      <div className="mb-6">
+    <div className="mx-auto max-w-app px-6 pb-20 pt-6 lg:px-10">
+      <div className="mx-auto max-w-reading">
         <button
           onClick={() => router.push("/app")}
-          className="mb-3 text-sm font-medium text-ink-soft hover:text-ink transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:text-ink cursor-pointer"
         >
-          ← Back to meetings
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 12 12"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M7.5 1.5 3 6l4.5 4.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          All meetings
         </button>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        <h1 className="mt-3 text-h1 font-semibold tracking-tight text-ink">
           {meeting.title}
         </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-soft">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-ink-2">
           <span>
             {new Date(meeting.createdAt).toLocaleDateString("en-GB", {
               day: "numeric",
-              month: "long",
+              month: "short",
               year: "numeric",
             })}
           </span>
           {meeting.audioDurationSeconds ? (
-            <span>· {formatDuration(meeting.audioDurationSeconds)}</span>
+            <>
+              <span className="text-ink-3" aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                {formatDuration(meeting.audioDurationSeconds)}
+              </span>
+            </>
           ) : null}
+          <span className="text-ink-3" aria-hidden="true">·</span>
+          <span>
+            {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
+          </span>
           <StatusBadge status={meeting.status} />
         </div>
-      </div>
 
-      {/* Processing state */}
-      {isProcessing && (
-        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <p className="font-medium">Processing your meeting…</p>
-          <p className="mt-1 text-amber-700">
-            We&apos;re transcribing and generating your summary. This page updates automatically.
-          </p>
-          {jobs.map((j) => (
-            <p key={j.id} className="mt-1 text-xs text-amber-600">
-              {j.jobType}: {j.status}
-              {j.lastError ? ` (attempt ${j.attempt}: ${j.lastError})` : ""}
+        {/* Processing state */}
+        {isProcessing && (
+          <div className="mt-7 rounded-lg border border-warn/25 bg-warn-soft px-5 py-4">
+            <p className="text-ui font-semibold text-warn">
+              Processing your meeting
             </p>
-          ))}
-        </div>
-      )}
-
-      {/* Failed state */}
-      {isFailed && (
-        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          <p className="font-medium">Processing failed</p>
-          {jobs
-            .filter((j) => j.status === "failed")
-            .map((j) => (
-              <p key={j.id} className="mt-1 text-red-700">
-                {j.jobType}: {j.lastError ?? "Unknown error"}
-              </p>
-            ))}
-          <button
-            onClick={handleRetry}
-            disabled={retrying}
-            className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {retrying ? "Retrying…" : "Retry"}
-          </button>
-        </div>
-      )}
-
-      {/* Tabs */}
-      {meeting.status === "completed" && (
-        <>
-          <div className="flex gap-0 border-b border-line mb-6">
-            {(
-              [
-                ["summary", "Summary"],
-                ["transcript", "Transcript"],
-                ["actions", `Actions (${actions.filter((a) => !a.done).length})`],
-              ] as [Tab, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setTab(key)}
-                className={`px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer border-b-2 -mb-px ${
-                  tab === key
-                    ? "border-accent text-ink"
-                    : "border-transparent text-ink-soft hover:text-ink"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Summary tab */}
-          {tab === "summary" && summary && (
-            <div className="space-y-6">
-              {summary.headings.map((h, i) => (
-                <div key={i}>
-                  <h2 className="text-lg font-semibold text-ink">
-                    {h.heading}
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-soft whitespace-pre-wrap">
-                    {h.content}
-                  </p>
-                </div>
+            <p className="mt-1 text-ui-sm leading-relaxed text-warn">
+              This page updates automatically — you can leave it and come back.
+            </p>
+            <ol className="mt-4 space-y-2.5">
+              {sortedJobs.map((j) => (
+                <li
+                  key={j.id}
+                  className={`flex items-center gap-2.5 text-ui-sm ${
+                    j.status === "pending" ? "text-warn/70" : "text-warn"
+                  }`}
+                >
+                  <JobStepIcon status={j.status} />
+                  {JOB_LABELS[j.jobType] ?? j.jobType}
+                  {j.status === "completed" && " — done"}
+                  {j.status === "running" && " — in progress"}
+                  {j.status === "pending" && " — queued"}
+                </li>
               ))}
-              {summary.generatedAt && (
-                <p className="text-xs text-ink-soft/60">
-                  Generated{" "}
-                  {new Date(summary.generatedAt).toLocaleTimeString("en-GB", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
+              {jobs.length === 0 && (
+                <li className="flex items-center gap-2.5 text-ui-sm text-warn">
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-current animate-pulse-soft"
+                    aria-hidden="true"
+                  />
+                  Preparing — waiting for the first worker pass
+                </li>
               )}
+            </ol>
+            <div
+              className="mt-4 h-1 overflow-hidden rounded-full bg-warn/20"
+              role="progressbar"
+              aria-label="Processing meeting"
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div className="h-full w-1/3 rounded-full bg-warn animate-progress" />
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Transcript tab */}
-          {tab === "transcript" && (
-            <div className="space-y-3">
-              {transcript.length === 0 ? (
-                <p className="text-sm text-ink-soft">
-                  No transcript available.
+        {/* Static skeleton — content appears without animation when it lands */}
+        {isProcessing && (
+          <div className="mt-7 space-y-2" aria-hidden="true">
+            <div className="h-4 w-28 rounded-sm bg-surface-2" />
+            <div className="h-3.5 w-full rounded-sm bg-surface-2" />
+            <div className="h-3.5 w-11/12 rounded-sm bg-surface-2" />
+            <div className="h-3.5 w-2/3 rounded-sm bg-surface-2" />
+          </div>
+        )}
+
+        {/* Failed state */}
+        {isFailed && (
+          <div className="mt-7 rounded-lg border border-danger/20 bg-danger-soft px-5 py-4">
+            <p className="text-ui font-semibold text-danger">
+              Processing failed
+            </p>
+            <p className="mt-1 text-ui-sm leading-relaxed text-danger">
+              The meeting wasn&apos;t processed to the end. You can retry — if
+              it keeps failing, the recording is kept so nothing is lost.
+            </p>
+            {jobs
+              .filter((j) => j.status === "failed")
+              .map((j) => (
+                <p key={j.id} className="mt-2 text-ui-sm text-danger">
+                  {JOB_LABELS[j.jobType] ?? j.jobType}:{" "}
+                  {j.lastError ?? "Unknown error"}
                 </p>
-              ) : (
-                transcript.map((seg) => (
-                  <div
-                    key={seg.id}
-                    className="flex gap-3 text-sm group"
-                  >
-                    <span className="mt-0.5 shrink-0 text-xs tabular-nums text-ink-soft/60 min-w-[3.5rem]">
-                      {formatTime(seg.startTimeSeconds)}
+              ))}
+            <button
+              onClick={handleRetry}
+              disabled={retrying}
+              className="mt-4 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger-soft disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+            >
+              {retrying ? "Retrying…" : "Retry processing"}
+            </button>
+          </div>
+        )}
+
+        {/* Tabs */}
+        {meeting.status === "completed" && (
+          <>
+            <div
+              className="mt-7 flex gap-1 border-b border-line"
+              role="tablist"
+              aria-label="Meeting views"
+            >
+              {tabs.map((t, i) => (
+                <button
+                  key={t.key}
+                  ref={(el) => {
+                    tabRefs.current[i] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`tab-${t.key}`}
+                  aria-selected={tab === t.key}
+                  aria-controls={`panel-${t.key}`}
+                  tabIndex={tab === t.key ? 0 : -1}
+                  onClick={() => activateTab(t.key)}
+                  onKeyDown={(e) => handleTabKeyDown(e, i)}
+                  className={`-mb-px flex items-center gap-1.5 border-b-2 px-3.5 pb-3 pt-2 text-ui font-medium transition-colors duration-150 ease-out-soft cursor-pointer ${
+                    tab === t.key
+                      ? "border-accent text-ink"
+                      : "border-transparent text-ink-2 hover:text-ink"
+                  }`}
+                >
+                  {t.label}
+                  {t.key === "actions" && (
+                    <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-meta text-ink-2 tabular-nums">
+                      {t.count}
                     </span>
-                    {seg.speakerLabel && (
-                      <span className="mt-0.5 shrink-0 inline-flex items-center justify-center h-5 w-5 rounded-full bg-accent/10 text-xs font-medium text-accent-strong">
-                        {seg.speakerLabel}
-                      </span>
-                    )}
-                    <p className="leading-relaxed text-ink flex-1">
-                      {seg.text}
-                    </p>
-                  </div>
-                ))
-              )}
+                  )}
+                </button>
+              ))}
             </div>
-          )}
 
-          {/* Actions tab */}
-          {tab === "actions" && (
-            <div>
-              {actions.length === 0 ? (
-                <p className="text-sm text-ink-soft">
-                  No action items extracted.
-                </p>
-              ) : (
-                <ul className="divide-y divide-line rounded-lg border border-line bg-white">
-                  {actions.map((a) => (
-                    <li
-                      key={a.id}
-                      className="flex items-start gap-3 px-4 py-3"
-                    >
-                      <button
-                        onClick={() => handleToggleAction(a.id, a.done)}
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors cursor-pointer ${
-                          a.done
-                            ? "border-accent bg-accent"
-                            : "border-line hover:border-accent/50"
-                        }`}
-                      >
-                        {a.done && (
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 12 12"
-                            fill="none"
-                          >
-                            <path
-                              d="M2.5 6l2.5 2.5L9.5 3.5"
-                              stroke="white"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        )}
-                      </button>
-                      <div
-                        className={`flex-1 min-w-0 ${
-                          a.done ? "line-through text-ink-soft/60" : ""
-                        }`}
-                      >
-                        <p className="text-sm text-ink">{a.description}</p>
-                        {a.ownerHint && (
-                          <p className="mt-0.5 text-xs text-ink-soft">
-                            Suggested owner: {a.ownerHint}
-                          </p>
-                        )}
+            {/* Summary panel */}
+            {tab === "summary" && (
+              <section
+                id="panel-summary"
+                role="tabpanel"
+                aria-labelledby="tab-summary"
+                className="pt-7"
+              >
+                {summary ? (
+                  <>
+                    {summary.headings.map((h, i) => (
+                      <div key={i} className={i === 0 ? "" : "mt-9"}>
+                        <h2 className="text-h3 font-semibold text-ink">
+                          {h.heading}
+                        </h2>
+                        <p className="mt-2.5 whitespace-pre-wrap text-ui leading-relaxed text-ink-2">
+                          {h.content}
+                        </p>
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </>
-      )}
+                    ))}
+                    {summary.generatedAt && (
+                      <p className="mt-9 border-t border-line pt-5 text-meta text-ink-3">
+                        Summary generated{" "}
+                        {formatGenerated(summary.generatedAt)} — grounded in the
+                        transcript, with nothing added.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-ui text-ink-2">No summary available.</p>
+                )}
+              </section>
+            )}
+
+            {/* Transcript panel */}
+            {tab === "transcript" && (
+              <section
+                id="panel-transcript"
+                role="tabpanel"
+                aria-labelledby="tab-transcript"
+                className="pt-7"
+                tabIndex={0}
+              >
+                {transcript.length === 0 ? (
+                  <p className="text-ui text-ink-2">
+                    No transcript available.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-line/70">
+                    {transcript.map((seg, i) => {
+                      const label = seg.speakerLabel;
+                      const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
+                      const showSpeaker = label !== null && label !== prevLabel;
+                      return (
+                        <div
+                          key={seg.id}
+                          className="flex gap-3 py-5 first:pt-0 last:pb-0 sm:gap-4"
+                        >
+                          <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
+                            {formatTime(seg.startTimeSeconds)}
+                          </span>
+                          <div className="min-w-0">
+                            {showSpeaker && (
+                              <p className="text-ui-sm font-semibold text-ink">
+                                {label}
+                              </p>
+                            )}
+                            <p
+                              className={`text-ui leading-relaxed text-ink ${
+                                showSpeaker ? "mt-1" : ""
+                              }`}
+                            >
+                              {seg.text}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Actions panel */}
+            {tab === "actions" && (
+              <section
+                id="panel-actions"
+                role="tabpanel"
+                aria-labelledby="tab-actions"
+                className="pt-7"
+                tabIndex={0}
+              >
+                {actions.length === 0 ? (
+                  <p className="text-ui text-ink-2">
+                    No action items extracted.
+                  </p>
+                ) : (
+                  <>
+                    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+                      {actions.map((a) => (
+                        <li key={a.id} className="flex items-start gap-3 px-5 py-4">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={a.done}
+                            aria-label={a.done ? "Mark as not done" : "Mark as done"}
+                            onClick={() => handleToggleAction(a.id, a.done)}
+                            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
+                              a.done
+                                ? "border-accent bg-accent"
+                                : "border-line-strong bg-surface hover:border-accent/60"
+                            }`}
+                          >
+                            {a.done && (
+                              <svg
+                                width="11"
+                                height="11"
+                                viewBox="0 0 12 12"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  d="M2.5 6l2.5 2.5L9.5 3.5"
+                                  stroke="currentColor"
+                                  strokeWidth="1.5"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="text-accent-on"
+                                />
+                              </svg>
+                            )}
+                          </button>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-ui ${
+                                a.done ? "text-ink-3 line-through" : "text-ink"
+                              }`}
+                            >
+                              {a.description}
+                            </p>
+                            {a.ownerHint && (
+                              <p className="mt-1 text-meta text-ink-3">
+                                Suggested owner: {a.ownerHint}
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-4 text-meta text-ink-3">
+                      Action items are extracted from the transcript. Owners are
+                      suggestions, not assignments.
+                    </p>
+                  </>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    uploaded: "bg-blue-50 text-blue-700",
-    processing: "bg-amber-50 text-amber-700",
-    completed: "bg-green-50 text-green-700",
-    failed: "bg-red-50 text-red-700",
-  };
-  const labels: Record<string, string> = {
-    uploaded: "Uploaded",
-    processing: "Processing",
-    completed: "Ready",
-    failed: "Failed",
-  };
+const TABS_KEYS = { summary: 0, transcript: 1, actions: 2 } as const;
+
+function JobStepIcon({ status }: { status: string }) {
+  if (status === "completed") {
+    return (
+      <svg
+        className="shrink-0"
+        width="14"
+        height="14"
+        viewBox="0 0 14 14"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle
+          cx="7"
+          cy="7"
+          r="6.25"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          className="text-warn/40"
+        />
+        <path
+          d="M4.2 7.2l1.9 1.9L10 5.2"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (status === "running") {
+    return (
+      <span
+        className="h-1.5 w-1.5 shrink-0 rounded-full bg-current animate-pulse-soft"
+        aria-hidden="true"
+      />
+    );
+  }
+  if (status === "failed") {
+    return (
+      <span
+        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-current"
+        aria-hidden="true"
+      >
+        <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+          <path
+            d="M2 2l4 4M6 2 2 6"
+            stroke="currentColor"
+            strokeWidth="1.25"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
+    );
+  }
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${colors[status] ?? "bg-gray-50 text-gray-600"}`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          status === "processing" ? "animate-pulse" : ""
-        } ${
-          status === "completed"
-            ? "bg-green-500"
-            : status === "failed"
-              ? "bg-red-500"
-              : status === "processing"
-                ? "bg-amber-500"
-                : "bg-blue-500"
-        }`}
-      />
-      {labels[status] ?? status}
-    </span>
+      className="h-1.5 w-1.5 shrink-0 rounded-full border border-current"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -397,4 +603,16 @@ function formatDuration(seconds: number): string {
   if (mins < 60) return `${mins} min`;
   const hrs = Math.floor(mins / 60);
   return `${hrs}h ${mins % 60}m`;
+}
+
+function formatGenerated(iso: string): string {
+  const date = new Date(iso);
+  return `${date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })}, ${date.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
 }

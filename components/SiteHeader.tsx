@@ -1,21 +1,24 @@
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense } from "react";
+
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 function AuthControls() {
   return (
     <>
       <Show when="signed-out">
         <SignInButton mode="modal">
-          <button className="inline-block rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-medium text-ink hover:bg-ink-soft hover:text-white transition-colors">
+          <button className="hidden rounded-md px-3 py-2 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink sm:inline-flex sm:h-9 sm:items-center cursor-pointer">
             Sign in
           </button>
         </SignInButton>
-        <SignUpButton mode="modal">
-          <button className="inline-block rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white hover:bg-ink/90 transition-colors">
-            Sign up
-          </button>
-        </SignUpButton>
+        <Link
+          href="/#waitlist"
+          className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px"
+        >
+          Join the waitlist
+        </Link>
       </Show>
       <Show when="signed-in">
         <UserButton
@@ -32,48 +35,41 @@ function AuthControls() {
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-line">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+    <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-app items-center justify-between gap-4 px-6 lg:px-10">
         <Link
           href="/"
-          className="text-lg font-semibold tracking-tight text-ink"
+          className="font-display text-lead text-ink no-underline"
           aria-label="Amet home"
         >
-          Amet
+          Amet<span className="text-accent">.</span>
         </Link>
-        <nav aria-label="Main">
-          <ul className="flex items-center gap-4 text-sm font-medium text-ink-soft sm:gap-6">
-            <li className="hidden sm:block">
-              <Link className="inline-block py-1.5 hover:text-ink" href="/#features">
-                Features
-              </Link>
-            </li>
-            <li className="hidden sm:block">
-              <Link className="inline-block py-1.5 hover:text-ink" href="/#faq">
-                FAQ
-              </Link>
-            </li>
-            <li className="hidden sm:block">
-              <Link className="inline-block py-1.5 hover:text-ink" href="/privacy">
-                Privacy
-              </Link>
-            </li>
-            <li className="hidden sm:block">
-              <Link className="inline-block py-1.5 hover:text-ink" href="/terms">
-                Terms
-              </Link>
-            </li>
-            <li className="flex items-center gap-2">
-              <Suspense
-                fallback={
-                  <div className="h-8 w-20 animate-pulse rounded-lg bg-line/50" />
-                }
-              >
-                <AuthControls />
-              </Suspense>
-            </li>
-          </ul>
+        <nav aria-label="Site" className="hidden items-center gap-7 md:flex">
+          <Link
+            className="text-ui font-medium text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+            href="/#how"
+          >
+            How it works
+          </Link>
+          <Link
+            className="text-ui font-medium text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+            href="/#features"
+          >
+            Features
+          </Link>
+          <Link
+            className="text-ui font-medium text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:text-ink"
+            href="/#faq"
+          >
+            FAQ
+          </Link>
         </nav>
+        <div className="flex items-center gap-2">
+          <Suspense fallback={<span className="h-8 w-8" aria-hidden="true" />}>
+            <AuthControls />
+          </Suspense>
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );
