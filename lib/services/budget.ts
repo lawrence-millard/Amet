@@ -5,17 +5,23 @@
 // deadline here, and long external calls (Groq) shrink their own timeout to fit
 // inside what is left, so the failure is recorded and the job stays retryable.
 //
-// The deadline is process-wide because the transcriber has no request context;
-// in a long-lived dev server a request can inherit another request's deadline,
-// which only ever shortens a timeout into a clean retryable failure.
+// The deadline is process-wide because the transcriber has no request context.
+// Overlapping invocations on one instance may therefore share it, so the budget
+// only ever tightens (an earlier deadline wins) and every route clears it when
+// its run ends; a stale or borrowed deadline then shortens a timeout into a
+// clean retryable failure rather than extending past a kill.
 
 const RESERVE_MS = 5_000;
 
 let deadline: number | null = null;
 
-/** Start a budget for this invocation, e.g. 45 s inside a 60 s function limit. */
+/**
+ * Start a budget for this invocation, e.g. 45 s inside a 60 s function limit.
+ * Never extends one already running: the earliest deadline wins.
+ */
 export function startBudget(budgetMs: number): void {
-  deadline = Date.now() + budgetMs;
+  const next = Date.now() + budgetMs;
+  deadline = deadline === null ? next : Math.min(deadline, next);
 }
 
 /** Milliseconds left before the invocation must stop, or null if unbudgeted. */
@@ -24,10 +30,13 @@ export function remainingMs(): number | null {
   return deadline - Date.now();
 }
 
-/** Clear the budget (tests, and any caller that wants the default). */
+/** Clear the budget once a budgeted run ends, so later work is unbudgeted. */
 export function clearBudget(): void {
   deadline = null;
 }
+
+/** Alias used by routes at the end of a run. */
+export const endBudget = clearBudget;
 
 /**
  * How long an external call may run now: the configured timeout, capped by the

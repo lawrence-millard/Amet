@@ -9,7 +9,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
-import { startBudget } from "@/lib/services/budget";
+import { clearBudget, startBudget } from "@/lib/services/budget";
 import { runJobForMeeting } from "@/lib/services/jobs";
 
 export const runtime = "nodejs";
@@ -148,6 +148,8 @@ export async function POST(
         "[commit] inline processing failed:",
         error instanceof Error ? error.message : String(error),
       );
+    } finally {
+      clearBudget();
     }
   }
 

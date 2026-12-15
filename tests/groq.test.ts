@@ -160,6 +160,14 @@ test("groq: the request timeout shrinks to the invocation budget", async () => {
     budget.clearBudget();
     process.env.GROQ_TIMEOUT_MS = "";
     assert.equal(resolveTimeoutMs(), 45_000, "unbudgeted default");
+
+    budget.startBudget(20_000);
+    budget.startBudget(60_000);
+    const tightened = resolveTimeoutMs();
+    assert.ok(tightened <= 15_000, "a second budget never extends the first");
+
+    budget.clearBudget();
+    assert.equal(resolveTimeoutMs(), 45_000, "clearing restores the default");
   } finally {
     budget.clearBudget();
     delete process.env.GROQ_TIMEOUT_MS;

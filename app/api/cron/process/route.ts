@@ -4,7 +4,7 @@
 // Bearer $CRON_SECRET". Each invocation claims and processes a small number of
 // jobs, then exits; nothing is kept alive between invocations.
 
-import { hasBudgetFor, startBudget } from "@/lib/services/budget";
+import { clearBudget, hasBudgetFor, startBudget } from "@/lib/services/budget";
 import { runNextJob, type JobRun } from "@/lib/services/jobs";
 
 export const runtime = "nodejs";
@@ -39,24 +39,28 @@ export async function GET(request: Request) {
   const jobs: JobRun[] = [];
   const errors: string[] = [];
 
-  for (let i = 0; i < MAX_JOBS_PER_INVOCATION; i++) {
-    if (!hasBudgetFor(MIN_TIME_TO_START_MS)) break;
+  try {
+    for (let i = 0; i < MAX_JOBS_PER_INVOCATION; i++) {
+      if (!hasBudgetFor(MIN_TIME_TO_START_MS)) break;
 
-    let run: JobRun | null;
-    try {
-      run = await runNextJob();
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
-      break;
+      let run: JobRun | null;
+      try {
+        run = await runNextJob();
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error));
+        break;
+      }
+
+      if (!run) break;
+      jobs.push(run);
+
+      // A completed stage is followed by the next queued stage, so keep going.
+      // Anything else (retryable failure, cancelled, exhausted) stops this
+      // invocation rather than burning the remaining attempts in one call.
+      if (run.status !== "completed") break;
     }
-
-    if (!run) break;
-    jobs.push(run);
-
-    // A completed stage is followed by the next queued stage, so keep going.
-    // Anything else (retryable failure, cancelled, exhausted) stops this
-    // invocation rather than burning the remaining attempts in one call.
-    if (run.status !== "completed") break;
+  } finally {
+    clearBudget();
   }
 
   return Response.json({
