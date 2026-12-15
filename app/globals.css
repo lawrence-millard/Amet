@@ -263,6 +263,10 @@
     color: var(--ink);
   }
 
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+
   /* One focus treatment everywhere: 2px accent outline, 2px offset.
      Inputs additionally get a soft ring (see component specs). */
   :focus-visible {
