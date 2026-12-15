@@ -10,10 +10,13 @@
 
 /**
  * Cap on the number of segments fed to the O(n²) clustering step. Longer
- * transcripts are clustered on every k-th segment and the rest inherit the
- * previous clustered label, so memory stays bounded inside the web process.
+ * transcripts are clustered incrementally against a bounded set of speaker
+ * centroids instead, so memory stays flat inside the web process.
  */
 export const MAX_CLUSTERED_SEGMENTS = 800;
+
+/** Most speakers the bounded path will separate in one meeting. */
+export const MAX_SPEAKERS = 6;
 
 /** Cosine distance below which two voices are treated as the same speaker. */
 export const DEFAULT_SPEAKER_DISTANCE_THRESHOLD = 0.35;
@@ -60,7 +63,7 @@ export function assignSpeakerLabels(
   // Nothing to compare: a single voice, or the embedder returned nothing.
   if (vectors.length === 0) return embeddings.map(() => "Speaker 1");
 
-  const clusterOf = clusterWithStride(vectors, threshold);
+  const clusterOf = clusterBounded(vectors, threshold);
 
   const labelByCluster = new Map<number, string>();
   const clusterForSegment: Array<string | null> = embeddings.map(() => null);
@@ -88,37 +91,88 @@ export function assignSpeakerLabels(
 }
 
 /**
- * Cluster in bounded memory: when there are more vectors than
- * MAX_CLUSTERED_SEGMENTS, cluster every k-th vector and give the skipped
- * vectors the cluster of the previous clustered segment. Speakers rarely
- * change inside a single skipped window.
+ * Cluster without allocating a quadratic matrix. Up to MAX_CLUSTERED_SEGMENTS
+ * segments use exact average-linkage agglomeration; longer transcripts are
+ * assigned one at a time to the nearest speaker centroid, opening a new
+ * centroid when a segment is further than `threshold` from every existing one,
+ * then refined with one reassignment pass. Every segment is looked at, so
+ * interleaved turns shorter than any sampling stride are still labelled
+ * correctly.
  */
-export function clusterWithStride(
-  vectors: number[][],
-  threshold: number,
-): number[] {
-  const stride = Math.max(1, Math.ceil(vectors.length / MAX_CLUSTERED_SEGMENTS));
-  if (stride === 1) return clusterVectors(vectors, threshold);
-
-  const sampled: number[] = [];
-  for (let i = 0; i < vectors.length; i += stride) sampled.push(i);
-
-  const sampledClusters = clusterVectors(
-    sampled.map((i) => vectors[i]),
-    threshold,
-  );
-
-  const clusterOf = new Array<number>(vectors.length).fill(0);
-  let previous = sampledClusters[0] ?? 0;
-  let next = 0;
-  for (let i = 0; i < vectors.length; i++) {
-    if (next < sampled.length && sampled[next] === i) {
-      previous = sampledClusters[next];
-      next += 1;
-    }
-    clusterOf[i] = previous;
+export function clusterBounded(vectors: number[][], threshold: number): number[] {
+  if (vectors.length <= MAX_CLUSTERED_SEGMENTS) {
+    return clusterVectors(vectors, threshold);
   }
+  return clusterIncremental(vectors, threshold);
+}
+
+function clusterIncremental(vectors: number[][], threshold: number): number[] {
+  const centroids: number[][] = [];
+  const clusterOf = new Array<number>(vectors.length).fill(0);
+
+  for (let i = 0; i < vectors.length; i++) {
+    const nearest = nearestCentroid(vectors[i], centroids);
+    if (nearest.index === -1 || nearest.distance > threshold) {
+      if (centroids.length < MAX_SPEAKERS) {
+        centroids.push([...vectors[i]]);
+        clusterOf[i] = centroids.length - 1;
+        continue;
+      }
+    }
+    clusterOf[i] = nearest.index;
+  }
+
+  // One refinement pass: recompute centroids from their members, drop
+  // clusters that ended up with a single segment, then reassign.
+  for (let pass = 0; pass < 2; pass++) {
+    const members = new Map<number, number[]>();
+    clusterOf.forEach((cluster, index) => {
+      const list = members.get(cluster);
+      if (list) list.push(index);
+      else members.set(cluster, [index]);
+    });
+
+    const keep = [...members.entries()]
+      .filter(([, list]) => list.length > 1)
+      .map(([cluster]) => cluster);
+    const live = keep.length > 0 ? keep : [...members.keys()];
+
+    centroids.length = 0;
+    for (const cluster of live) {
+      centroids.push(centroidOf(members.get(cluster)!.map((i) => vectors[i])));
+    }
+
+    for (let i = 0; i < vectors.length; i++) {
+      const nearest = nearestCentroid(vectors[i], centroids);
+      clusterOf[i] = nearest.index;
+    }
+  }
+
   return clusterOf;
+}
+
+function centroidOf(vectors: number[][]): number[] {
+  const centroid = new Array<number>(vectors[0].length).fill(0);
+  for (const vector of vectors) {
+    for (let i = 0; i < centroid.length; i++) centroid[i] += vector[i];
+  }
+  return centroid.map((value) => value / vectors.length);
+}
+
+function nearestCentroid(
+  vector: number[],
+  centroids: number[][],
+): { index: number; distance: number } {
+  let index = -1;
+  let distance = Infinity;
+  centroids.forEach((centroid, position) => {
+    const d = cosineDistance(vector, centroid);
+    if (d < distance) {
+      distance = d;
+      index = position;
+    }
+  });
+  return { index, distance };
 }
 
 /**

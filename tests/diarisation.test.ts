@@ -139,28 +139,37 @@ test("segments without an embedding inherit the nearest label", () => {
   ]);
 });
 
-test("very long transcripts are clustered with bounded work", () => {
+test("very long transcripts still separate interleaved turns", () => {
   const alice = unitVector(13);
   const bob = unitVector(14);
-  // Two hours of speech is well past MAX_CLUSTERED_SEGMENTS, in blocks of
-  // consecutive turns per speaker.
+  // 2,000 segments of strict back-and-forth: well past the exact-clustering
+  // cap, and every turn is shorter than any sampling stride could be.
   const embeddings: number[][] = [];
-  for (let block = 0; block < 400; block++) {
-    const base = block % 2 === 0 ? alice : bob;
-    for (let line = 0; line < 15; line++) {
-      embeddings.push(voice(base, 200 + block * 7 + line, 0.08));
-    }
+  for (let i = 0; i < 2000; i++) {
+    embeddings.push(
+      i % 2 === 0 ? voice(alice, 3000 + i, 0.08) : voice(bob, 3000 + i, 0.08),
+    );
   }
   assert.ok(embeddings.length > MAX_CLUSTERED_SEGMENTS * 2);
 
   const labels = assignSpeakerLabels(embeddings);
   assert.equal(labels.length, embeddings.length);
   assert.equal(new Set(labels).size, 2);
+  for (let i = 0; i < labels.length; i++) {
+    assert.equal(labels[i], i % 2 === 0 ? "Speaker 1" : "Speaker 2", `segment ${i}`);
+  }
+});
+
+test("a long single-voice transcript stays one speaker", () => {
+  const solo = unitVector(15);
+  const embeddings = Array.from({ length: 2000 }, (_, i) =>
+    voice(solo, 4000 + i, 0.05),
+  );
+
+  const labels = assignSpeakerLabels(embeddings);
+  assert.equal(new Set(labels).size, 1);
   assert.equal(labels[0], "Speaker 1");
-  // Every block of 15 turns is longer than the sampling stride, so the first
-  // sampled segment of each block carries that block's speaker.
-  assert.equal(labels[16], "Speaker 2");
-  assert.equal(labels[32], "Speaker 1");
+  assert.equal(labels[1999], "Speaker 1");
 });
 
 test("cosine distance separates unrelated vectors", () => {
