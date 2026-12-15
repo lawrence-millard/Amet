@@ -1,10 +1,10 @@
 // ─── Fake AI service — returns canned summary and action items for tests ────
 
-import type { AIService, SummaryResult } from "./types";
+import type { AIService, SummaryResult, AskResult } from "./types";
 
 export class FakeAIService implements AIService {
   async summarize(
-    _transcript: string,
+    transcript: string,
     customHeadings?: string[],
   ): Promise<SummaryResult> {
     const headings =
@@ -61,5 +61,45 @@ export class FakeAIService implements AIService {
       .join("\n\n");
 
     return result;
+  }
+
+  async ask(
+    transcript: string,
+    segments: Array<{ id: string; text: string; speakerLabel: string | null; startTimeSeconds: number }>,
+    question: string,
+  ): Promise<AskResult> {
+    // If transcript doesn't mention anything relevant, say so
+    const lowerQ = question.toLowerCase();
+    const lowerTranscript = transcript.toLowerCase();
+
+    if (!lowerTranscript.includes("pipeline") && lowerQ.includes("pipeline")) {
+      return {
+        answer: "The transcript does not contain information about the pipeline.",
+        citations: [],
+        answered: false,
+      };
+    }
+
+    // Find segments matching the question
+    const matching = segments.filter((s) =>
+      lowerQ.split(" ").some((w) => w.length > 3 && s.text.toLowerCase().includes(w)),
+    );
+
+    if (matching.length === 0) {
+      return {
+        answer: "I could not find information about that in the transcript.",
+        citations: [],
+        answered: false,
+      };
+    }
+
+    return {
+      answer: `Based on the transcript, the team discussed ${question}. The main points were related to the Q4 roadmap and data pipeline work.`,
+      citations: matching.slice(0, 3).map((s) => ({
+        segmentId: s.id,
+        textSnippet: s.text.slice(0, 120),
+      })),
+      answered: true,
+    };
   }
 }

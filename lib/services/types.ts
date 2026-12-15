@@ -7,6 +7,8 @@ export interface StorageService {
   delete(key: string): Promise<void>;
   /** Get a pre-signed download URL (used for audio playback). */
   presignedDownloadUrl(key: string): Promise<string>;
+  /** Download object to a local temp file, returning the path. */
+  downloadToTempFile(key: string): Promise<string>;
 }
 
 export interface TranscriptSegment {
@@ -53,4 +55,17 @@ export interface AIService {
     transcript: string,
     customHeadings?: string[],
   ): Promise<SummaryResult>;
+
+  /** Answer a question from a meeting transcript with citations. */
+  ask(
+    transcript: string,
+    segments: Array<{ id: string; text: string; speakerLabel: string | null; startTimeSeconds: number }>,
+    question: string,
+  ): Promise<AskResult>;
+}
+
+export interface AskResult {
+  answer: string;
+  citations: Array<{ segmentId: string; textSnippet: string }>;
+  answered: boolean;
 }

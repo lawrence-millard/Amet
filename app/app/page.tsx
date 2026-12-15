@@ -1,10 +1,10 @@
-// ─── Dashboard — list of user's meetings ─────────────────────────────────────
+// ─── Dashboard — list of user's meetings with search ─────────────────────────
 
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -18,10 +18,23 @@ interface Meeting {
   createdAt: string;
 }
 
+interface SearchResult {
+  meetingId: string;
+  meetingTitle: string;
+  meetingStatus: string;
+  meetingCreatedAt: string;
+  excerpt: string;
+  matchTime: number | null;
+}
+
 export default function DashboardPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchMeetings = useCallback(async () => {
     try {
@@ -39,6 +52,36 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isLoaded && isSignedIn) fetchMeetings();
   }, [isLoaded, isSignedIn, fetchMeetings]);
+
+  const doSearch = useCallback(async (q: string) => {
+    if (!q.trim()) {
+      setSearchResults(null);
+      return;
+    }
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSearchResults(data.results ?? []);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+
+  const handleSearchInput = (value: string) => {
+    setSearchQuery(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => doSearch(value), 300);
+  };
+
+  const clearSearch = () => {
+    setSearchQuery("");
+    setSearchResults(null);
+  };
 
   if (!isLoaded) {
     return (
@@ -84,58 +127,149 @@ export default function DashboardPage() {
         </Link>
       </div>
 
+      {/* Search bar */}
+      <div className="relative mt-5">
+        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+            className="text-ink-3"
+          >
+            <path
+              d="M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11ZM14 14l-3.5-3.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => handleSearchInput(e.target.value)}
+          placeholder="Search your meetings…"
+          className="h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-10 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft focus:border-accent focus:outline-none"
+        />
+        {(searchQuery || searchResults) && (
+          <button
+            onClick={clearSearch}
+            className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-ink-3 transition-colors duration-150 ease-out-soft hover:text-ink cursor-pointer"
+            aria-label="Clear search"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+            </svg>
+          </button>
+        )}
+      </div>
+
       <div className="mt-6">
-        {loading ? (
-          <p className="text-ui text-ink-2">Loading…</p>
-        ) : meetings.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-            {meetings.map((m) => (
-              <li key={m.id}>
-                <Link
-                  href={`/app/meetings/${m.id}`}
-                  className="group flex items-center gap-4 px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-ui font-medium text-ink">
-                      {m.title}
-                    </p>
-                    <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
-                      {m.createdAt
-                        ? new Date(m.createdAt).toLocaleDateString("en-GB", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : ""}
-                      {m.audioDurationSeconds
-                        ? ` · ${formatDuration(m.audioDurationSeconds)}`
-                        : ""}
-                      {m.sourceType === "paste" ? " · Pasted transcript" : " · Audio"}
-                    </p>
-                  </div>
-                  <StatusBadge status={m.status} />
-                  <svg
-                    className="shrink-0 text-line-strong transition-colors duration-150 ease-out-soft group-hover:text-ink-3"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M4.5 3 9 7l-4.5 4"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        {/* Search results */}
+        {searchResults !== null && (
+          <div>
+            <p className="mb-4 text-ui-sm text-ink-2">
+              {searching
+                ? "Searching…"
+                : searchResults.length === 0
+                  ? "No meetings match your search."
+                  : `${searchResults.length} meeting${searchResults.length === 1 ? "" : "s"} found`}
+            </p>
+            {searchResults.length > 0 && (
+              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+                {searchResults.map((r) => (
+                  <li key={r.meetingId}>
+                    <Link
+                      href={`/app/meetings/${r.meetingId}`}
+                      className="block px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-ui font-medium text-ink">
+                            {r.meetingTitle}
+                          </p>
+                          <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
+                            {new Date(r.meetingCreatedAt).toLocaleDateString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </p>
+                        </div>
+                        <StatusBadge status={r.meetingStatus} />
+                      </div>
+                      {r.excerpt && (
+                        <p className="mt-1.5 text-ui-sm leading-relaxed text-ink-2 line-clamp-2">
+                          {sanitizeExcerpt(r.excerpt)}
+                        </p>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {/* Normal meeting list (no search) */}
+        {searchResults === null && (
+          <>
+            {loading ? (
+              <p className="text-ui text-ink-2">Loading…</p>
+            ) : meetings.length === 0 ? (
+              <EmptyState />
+            ) : (
+              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+                {meetings.map((m) => (
+                  <li key={m.id}>
+                    <Link
+                      href={`/app/meetings/${m.id}`}
+                      className="group flex items-center gap-4 px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-ui font-medium text-ink">
+                          {m.title}
+                        </p>
+                        <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
+                          {m.createdAt
+                            ? new Date(m.createdAt).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })
+                            : ""}
+                          {m.audioDurationSeconds
+                            ? ` · ${formatDuration(m.audioDurationSeconds)}`
+                            : ""}
+                          {m.sourceType === "paste" ? " · Pasted transcript" : " · Audio"}
+                        </p>
+                      </div>
+                      <StatusBadge status={m.status} />
+                      <svg
+                        className="shrink-0 text-line-strong transition-colors duration-150 ease-out-soft group-hover:text-ink-3"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 14 14"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M4.5 3 9 7l-4.5 4"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -180,4 +314,10 @@ function formatDuration(seconds: number): string {
   const secs = Math.floor(seconds % 60);
   if (mins === 0) return `${secs}s`;
   return `${mins}m ${secs}s`;
+}
+
+function sanitizeExcerpt(html: string): string {
+  // Strip all HTML tags — ts_headline wraps matches in <b> tags,
+  // but we render plain text to prevent injection.
+  return html.replace(/<[^>]*>/g, "");
 }

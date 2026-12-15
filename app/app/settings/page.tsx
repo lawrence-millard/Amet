@@ -1,0 +1,139 @@
+// ─── Settings — account management, delete account ──────────────────────────
+
+"use client";
+
+import { useAuth, useClerk, useUser } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+export default function SettingsPage() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const router = useRouter();
+
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteAccount = async () => {
+    if (deleteText !== "delete my account") return;
+
+    setDeleting(true);
+    setDeleteError(null);
+
+    try {
+      const res = await fetch("/api/me", { method: "DELETE" });
+      if (res.ok) {
+        await signOut();
+        router.push("/");
+      } else {
+        const json = await res.json();
+        setDeleteError(json.error ?? "Failed to delete account.");
+      }
+    } catch {
+      setDeleteError("Network error. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (!isLoaded) {
+    return (
+      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
+        <p className="text-ui text-ink-2">Loading…</p>
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
+    return (
+      <div className="mx-auto max-w-app px-6 py-16 lg:px-10">
+        <p className="text-ui text-ink-2">Sign in to view settings.</p>
+      </div>
+    );
+  }
+
+  const email = user?.primaryEmailAddress?.emailAddress;
+
+  return (
+    <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
+      <h1 className="text-h1 font-semibold tracking-tight text-ink">
+        Settings
+      </h1>
+
+      {/* Account info */}
+      <section className="mt-8">
+        <h2 className="text-h3 font-semibold text-ink">Account</h2>
+        <div className="mt-4 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+          <div className="flex items-center justify-between px-5 py-4">
+            <span className="text-ui text-ink-2">Email</span>
+            <span className="text-ui font-medium text-ink">{email ?? "—"}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Danger zone */}
+      <section className="mt-10">
+        <h2 className="text-h3 font-semibold text-danger">Danger zone</h2>
+        <div className="mt-4 rounded-lg border border-danger/20 bg-danger-soft px-5 py-4">
+          <p className="text-ui font-semibold text-danger">Delete account</p>
+          <p className="mt-1 text-ui-sm leading-relaxed text-danger">
+            This permanently deletes your account, all meetings, transcripts,
+            summaries, action items, and uploaded audio. This cannot be undone.
+          </p>
+
+          {!showDeleteConfirm ? (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="mt-4 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger-soft cursor-pointer"
+            >
+              Delete account
+            </button>
+          ) : (
+            <div className="mt-4 space-y-3">
+              <p className="text-ui-sm font-medium text-danger">
+                Type <code className="rounded bg-danger/15 px-1.5 py-0.5 text-meta">delete my account</code> to confirm:
+              </p>
+              <input
+                type="text"
+                value={deleteText}
+                onChange={(e) => setDeleteText(e.target.value)}
+                placeholder="delete my account"
+                className="h-10 w-full max-w-xs rounded-md border border-danger/30 bg-surface px-3 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft focus:border-danger focus:outline-none"
+                disabled={deleting}
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeleteConfirm(false);
+                    setDeleteText("");
+                    setDeleteError(null);
+                  }}
+                  disabled={deleting}
+                  className="inline-flex h-9 items-center rounded-md border border-line bg-surface px-4 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteAccount}
+                  disabled={deleting || deleteText !== "delete my account"}
+                  className="inline-flex h-9 items-center rounded-md bg-danger px-4 text-ui font-medium text-white transition-colors duration-150 ease-out-soft hover:opacity-90 cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {deleting ? "Deleting…" : "Delete my account"}
+                </button>
+              </div>
+              {deleteError && (
+                <p className="text-ui-sm text-danger">{deleteError}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

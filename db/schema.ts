@@ -155,6 +155,32 @@ export const actionItems = pgTable(
   (t) => [index("action_items_meeting_id_idx").on(t.meetingId)],
 );
 
+// ─── Q&A entries ─────────────────────────────────────────────────────────────
+
+export const qaEntries = pgTable(
+  "qa_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .references(() => meetings.id),
+    question: text("question").notNull(),
+    answer: text("answer").notNull(),
+    citations: jsonb("citations").notNull().$type<
+      { segmentId: string; textSnippet: string }[]
+    >(),
+    askedAt: timestamp("asked_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("qa_entries_meeting_id_idx").on(t.meetingId)],
+);
+
+// ─── Full-text search — GIN index created via migration SQL ──────────────────
+// transcript_segments.text is indexed with a tsvector GIN index for
+// fast full-text search. The migration (see drizzle/) creates the index
+// and the tsvector is computed at query time via to_tsvector('english', text).
+
 // ─── Legacy table (Phase 1) ──────────────────────────────────────────────────
 
 export const waitlistEntries = pgTable("waitlist_entries", {

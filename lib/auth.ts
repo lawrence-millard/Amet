@@ -33,6 +33,17 @@ export async function requireUser(): Promise<AuthedUser> {
     where: (u, { eq }) => eq(u.clerkId, clerkUser.id),
   });
 
+  // If the local user was soft-deleted but Clerk identity still exists,
+  // the account deletion may have failed at the identity layer.
+  // Re-enable the local row so the user can sign in and retry.
+  if (localUser?.deletedAt) {
+    await db
+      .update(schema.users)
+      .set({ deletedAt: null })
+      .where(eq(schema.users.id, localUser.id));
+    localUser.deletedAt = null;
+  }
+
   if (!localUser) {
     const [inserted] = await db
       .insert(schema.users)

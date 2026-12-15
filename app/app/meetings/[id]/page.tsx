@@ -1,4 +1,4 @@
-// ─── Meeting detail page — status, summary, transcript, action items ────────
+// ─── Meeting detail page — status, summary, transcript, actions, ask ────────
 
 "use client";
 
@@ -49,7 +49,7 @@ interface MeetingData {
   }>;
 }
 
-type Tab = "summary" | "transcript" | "actions";
+type Tab = "summary" | "transcript" | "actions" | "ask";
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "summary", label: "Summary" },
@@ -78,7 +78,19 @@ export default function MeetingDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("summary");
   const [retrying, setRetrying] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Ask state
+  const [askQuestion, setAskQuestion] = useState("");
+  const [askLoading, setAskLoading] = useState(false);
+  const [askResult, setAskResult] = useState<{
+    answer: string;
+    answered: boolean;
+    citations: Array<{ segmentId: string; textSnippet: string }>;
+  } | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -115,7 +127,6 @@ export default function MeetingDetailPage() {
     setRetrying(true);
     try {
       await fetch(`/api/meetings/${id}/retry`, { method: "POST" });
-      // Worker picks up pending jobs automatically
       await fetchData();
     } catch {
       // ignore
@@ -134,6 +145,65 @@ export default function MeetingDetailPage() {
     } catch {
       // ignore
     }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/meetings/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        router.push("/app");
+      } else {
+        setError("Failed to delete meeting.");
+      }
+    } catch {
+      setError("Failed to delete meeting.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleExport = (format: string) => {
+    window.open(`/api/meetings/${id}/export?format=${format}`, "_blank");
+  };
+
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!askQuestion.trim()) return;
+
+    setAskLoading(true);
+    setAskError(null);
+    setAskResult(null);
+
+    try {
+      const res = await fetch(`/api/meetings/${id}/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: askQuestion.trim() }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setAskResult({
+          answer: json.answer,
+          answered: json.answered,
+          citations: json.citations ?? [],
+        });
+      } else {
+        setAskError(json.error ?? "Failed to get an answer.");
+      }
+    } catch {
+      setAskError("Network error — please try again.");
+    } finally {
+      setAskLoading(false);
+    }
+  };
+
+  const scrollToSegment = (segmentId: string) => {
+    setTab("transcript");
+    setTimeout(() => {
+      const el = document.getElementById(`seg-${segmentId}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 100);
   };
 
   const activateTab = (next: Tab) => {
@@ -189,6 +259,7 @@ export default function MeetingDetailPage() {
   const tabs: Array<{ key: Tab; label: string; count?: number }> = [
     ...TABS,
     { key: "actions", label: "Actions", count: openActions },
+    { key: "ask", label: "Ask" },
   ];
 
   return (
@@ -215,30 +286,103 @@ export default function MeetingDetailPage() {
           </svg>
           All meetings
         </button>
-        <h1 className="mt-3 text-h1 font-semibold tracking-tight text-ink">
-          {meeting.title}
-        </h1>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-ink-2">
-          <span>
-            {new Date(meeting.createdAt).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </span>
-          {meeting.audioDurationSeconds ? (
-            <>
-              <span className="text-ink-3" aria-hidden="true">·</span>
-              <span className="tabular-nums">
-                {formatDuration(meeting.audioDurationSeconds)}
+
+        {/* Title and meta row */}
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="mt-3 text-h1 font-semibold tracking-tight text-ink">
+              {meeting.title}
+            </h1>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-ink-2">
+              <span>
+                {new Date(meeting.createdAt).toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
               </span>
-            </>
-          ) : null}
-          <span className="text-ink-3" aria-hidden="true">·</span>
-          <span>
-            {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
-          </span>
-          <StatusBadge status={meeting.status} />
+              {meeting.audioDurationSeconds ? (
+                <>
+                  <span className="text-ink-3" aria-hidden="true">·</span>
+                  <span className="tabular-nums">
+                    {formatDuration(meeting.audioDurationSeconds)}
+                  </span>
+                </>
+              ) : null}
+              <span className="text-ink-3" aria-hidden="true">·</span>
+              <span>
+                {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
+              </span>
+              <StatusBadge status={meeting.status} />
+            </div>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex items-center gap-2 pt-3">
+            {/* Export */}
+            <div className="relative group">
+              <button
+                type="button"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                onClick={() => handleExport("md")}
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path d="M7 1.5v8M3.5 6 7 9.5 10.5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M1.5 10.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                Export
+              </button>
+              <div className="pointer-events-none absolute right-0 top-full z-10 pt-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
+                <div className="rounded-lg border border-line bg-surface px-1 py-1 shadow-raised">
+                  <button
+                    onClick={() => handleExport("md")}
+                    className="block w-full rounded-md px-3 py-1.5 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                  >
+                    Markdown (.md)
+                  </button>
+                  <button
+                    onClick={() => handleExport("pdf")}
+                    className="block w-full rounded-md px-3 py-1.5 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                  >
+                    PDF (.pdf)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Delete */}
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:border-danger/30 hover:text-danger cursor-pointer"
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path d="M2.5 4h9M5.5 4V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1M3.5 4v7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                Delete
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={deleting}
+                  className="inline-flex h-9 items-center rounded-md border border-line bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="inline-flex h-9 items-center rounded-md bg-danger px-3 text-ui-sm font-medium text-white transition-colors duration-150 ease-out-soft hover:opacity-90 cursor-pointer disabled:opacity-50"
+                >
+                  {deleting ? "Deleting…" : "Confirm"}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Processing state */}
@@ -287,7 +431,7 @@ export default function MeetingDetailPage() {
           </div>
         )}
 
-        {/* Static skeleton — content appears without animation when it lands */}
+        {/* Static skeleton */}
         {isProcessing && (
           <div className="mt-7 space-y-2" aria-hidden="true">
             <div className="h-4 w-28 rounded-sm bg-surface-2" />
@@ -326,7 +470,7 @@ export default function MeetingDetailPage() {
         )}
 
         {/* Tabs */}
-        {meeting.status === "completed" && (
+        {(meeting.status === "completed" || meeting.status === "failed") && (
           <>
             <div
               className="mt-7 flex gap-1 border-b border-line"
@@ -419,6 +563,7 @@ export default function MeetingDetailPage() {
                       return (
                         <div
                           key={seg.id}
+                          id={`seg-${seg.id}`}
                           className="flex gap-3 py-5 first:pt-0 last:pb-0 sm:gap-4"
                         >
                           <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
@@ -520,6 +665,108 @@ export default function MeetingDetailPage() {
                 )}
               </section>
             )}
+
+            {/* Ask panel */}
+            {tab === "ask" && (
+              <section
+                id="panel-ask"
+                role="tabpanel"
+                aria-labelledby="tab-ask"
+                className="pt-7"
+              >
+                <p className="text-ui leading-relaxed text-ink-2">
+                  Ask a question about this meeting. The answer comes from the
+                  transcript only — nothing is invented.
+                </p>
+
+                <form onSubmit={handleAsk} className="mt-4">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={askQuestion}
+                      onChange={(e) => setAskQuestion(e.target.value)}
+                      placeholder="What was decided about the Q4 roadmap?"
+                      className="h-11 flex-1 rounded-md border border-line bg-surface px-4 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft focus:border-accent focus:outline-none"
+                      disabled={askLoading}
+                    />
+                    <button
+                      type="submit"
+                      disabled={askLoading || !askQuestion.trim()}
+                      className="inline-flex h-11 items-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                    >
+                      {askLoading ? (
+                        <span className="flex items-center gap-2">
+                          <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse-soft" />
+                          Asking…
+                        </span>
+                      ) : (
+                        "Ask"
+                      )}
+                    </button>
+                  </div>
+                </form>
+
+                {askError && (
+                  <div className="mt-4 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3">
+                    <p className="text-ui-sm text-danger">{askError}</p>
+                  </div>
+                )}
+
+                {askResult && (
+                  <div className="mt-5">
+                    <div className="rounded-lg border border-line bg-surface p-5">
+                      <p className="text-ui leading-relaxed text-ink whitespace-pre-wrap">
+                        {askResult.answer}
+                      </p>
+                      {!askResult.answered && (
+                        <p className="mt-2 text-ui-sm text-ink-3">
+                          The transcript does not contain this information.
+                        </p>
+                      )}
+                    </div>
+
+                    {askResult.citations.length > 0 && (
+                      <div className="mt-4">
+                        <h3 className="text-ui-sm font-semibold text-ink">
+                          Citations
+                        </h3>
+                        <ul className="mt-2 space-y-2">
+                          {askResult.citations.map((c, i) => (
+                            <li key={i}>
+                              <button
+                                type="button"
+                                onClick={() => scrollToSegment(c.segmentId)}
+                                className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer w-full"
+                              >
+                                <svg
+                                  className="mt-0.5 shrink-0 text-accent"
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 14 14"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="M5 3.5 2 7l3 3.5M9 10.5 12 7 9 3.5"
+                                    stroke="currentColor"
+                                    strokeWidth="1.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                                <span className="line-clamp-2">
+                                  &ldquo;{c.textSnippet}&rdquo;
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )}
       </div>
@@ -527,7 +774,7 @@ export default function MeetingDetailPage() {
   );
 }
 
-const TABS_KEYS = { summary: 0, transcript: 1, actions: 2 } as const;
+const TABS_KEYS = { summary: 0, transcript: 1, actions: 2, ask: 3 } as const;
 
 function JobStepIcon({ status }: { status: string }) {
   if (status === "completed") {
