@@ -91,6 +91,10 @@ export default function MeetingDetailPage() {
     citations: Array<{ segmentId: string; textSnippet: string }>;
   } | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
+  const [highlightedSegment, setHighlightedSegment] = useState<string | null>(
+    null,
+  );
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -198,13 +202,37 @@ export default function MeetingDetailPage() {
     }
   };
 
-  const scrollToSegment = (segmentId: string) => {
+  const jumpToSegment = useCallback((segmentId: string) => {
     setTab("transcript");
-    setTimeout(() => {
+    // The transcript panel renders after the tab switch; retry briefly so a
+    // long transcript still lands on the segment.
+    const scroll = (attempt: number) => {
       const el = document.getElementById(`seg-${segmentId}`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 100);
-  };
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedSegment(segmentId);
+        if (highlightTimer.current) clearTimeout(highlightTimer.current);
+        highlightTimer.current = setTimeout(
+          () => setHighlightedSegment(null),
+          3000,
+        );
+      } else if (attempt < 10) {
+        setTimeout(() => scroll(attempt + 1), 50);
+      }
+    };
+    setTimeout(() => scroll(0), 50);
+  }, []);
+
+  // Deep link from search results: /app/meetings/:id?segment=:segmentId
+  useEffect(() => {
+    if (!data) return;
+    const segmentId = new URLSearchParams(window.location.search).get(
+      "segment",
+    );
+    if (!segmentId) return;
+    jumpToSegment(segmentId);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [data, jumpToSegment]);
 
   const activateTab = (next: Tab) => {
     setTab(next);
@@ -564,7 +592,9 @@ export default function MeetingDetailPage() {
                         <div
                           key={seg.id}
                           id={`seg-${seg.id}`}
-                          className="flex gap-3 py-5 first:pt-0 last:pb-0 sm:gap-4"
+                          className={`-mx-3 flex gap-3 rounded-md px-3 py-5 transition-colors duration-300 first:pt-0 last:pb-0 sm:gap-4 ${
+                            highlightedSegment === seg.id ? "bg-accent-soft" : ""
+                          }`}
                         >
                           <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
                             {formatTime(seg.startTimeSeconds)}
@@ -731,35 +761,45 @@ export default function MeetingDetailPage() {
                           Citations
                         </h3>
                         <ul className="mt-2 space-y-2">
-                          {askResult.citations.map((c, i) => (
-                            <li key={i}>
-                              <button
-                                type="button"
-                                onClick={() => scrollToSegment(c.segmentId)}
-                                className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer w-full"
-                              >
-                                <svg
-                                  className="mt-0.5 shrink-0 text-accent"
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 14 14"
-                                  fill="none"
-                                  aria-hidden="true"
+                          {askResult.citations.map((c, i) => {
+                            const cited = transcript.find(
+                              (s) => s.id === c.segmentId,
+                            );
+                            return (
+                              <li key={i}>
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToSegment(c.segmentId)}
+                                  className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer w-full"
                                 >
-                                  <path
-                                    d="M5 3.5 2 7l3 3.5M9 10.5 12 7 9 3.5"
-                                    stroke="currentColor"
-                                    strokeWidth="1.5"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  />
-                                </svg>
-                                <span className="line-clamp-2">
-                                  &ldquo;{c.textSnippet}&rdquo;
-                                </span>
-                              </button>
-                            </li>
-                          ))}
+                                  {cited && (
+                                    <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium tabular-nums text-ink-2">
+                                      {formatTime(cited.startTimeSeconds)}
+                                    </span>
+                                  )}
+                                  <svg
+                                    className="mt-0.5 shrink-0 text-accent"
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 14 14"
+                                    fill="none"
+                                    aria-hidden="true"
+                                  >
+                                    <path
+                                      d="M5 3.5 2 7l3 3.5M9 10.5 12 7 9 3.5"
+                                      stroke="currentColor"
+                                      strokeWidth="1.5"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                  <span className="line-clamp-2">
+                                    &ldquo;{c.textSnippet}&rdquo;
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}
