@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import { waitlistEntries } from "./schema";
+import * as schema from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -9,4 +9,6 @@ if (!connectionString) {
 }
 
 const client = postgres(connectionString, { max: 5 });
-export const db = drizzle(client, { schema: { waitlistEntries } });
+export const db = drizzle(client, { schema });
+
+export { schema };

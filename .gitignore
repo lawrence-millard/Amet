@@ -37,6 +37,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local s3 storage
+.local-s3
+
+# python venv
+.venv
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

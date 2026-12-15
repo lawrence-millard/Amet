@@ -1,9 +1,8 @@
 # Amet
 
 Amet turns conversations into searchable knowledge and actionable outcomes.
-This repository currently contains the Phase 1 landing page: marketing page,
-FAQ, privacy/terms placeholders, and a working waitlist API backed by
-PostgreSQL.
+Upload a meeting recording or paste a transcript, get a structured summary
+with action items, and build a searchable archive of your conversations.
 
 Amet is in development and not yet available.
 
@@ -13,16 +12,32 @@ Amet is in development and not yet available.
 - Tailwind CSS 4
 - Drizzle ORM with PostgreSQL (postgres-js driver)
 - Clerk (email + password authentication)
+- Cloudflare R2 (or S3-compatible) for audio storage
+- AssemblyAI for transcription
+- Anthropic Claude for AI summaries
 
 ## Local development
 
 ```sh
 pnpm install
-cp .env.example .env.local   # set DATABASE_URL and Clerk keys
-pnpm db:generate             # generate migrations from db/schema.ts
-pnpm db:migrate              # apply migrations
+cp .env.example .env.local        # set DATABASE_URL and Clerk keys
+docker compose up -d              # start Postgres (and optional MinIO)
+pnpm db:generate                  # generate migrations from db/schema.ts
+pnpm db:migrate                   # apply migrations
 pnpm dev
 ```
+
+### Local S3 storage
+
+For local development without Cloudflare R2, start the bundled S3 server:
+
+```sh
+node --experimental-strip-types lib/local-s3-server.ts
+```
+
+Set `R2_ENDPOINT=http://localhost:9090` in `.env.local` along with placeholder
+`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY`. The local
+server accepts any credentials and stores files under `.local-s3/`.
 
 ### Clerk setup
 
@@ -37,61 +52,62 @@ the keys into your local checkout:
 
 ```sh
 npx -y clerk@latest auth login
-npx -y clerk@latest init --app app_3NUHzbMZtLctLZuTTYvhlGtM4V7
+npx -y clerk@latest env pull --app app_3NUHzbMZtLctLZuTTYvhlGtM4V7
 ```
 
-A quick local database via Docker:
+### Fake services for tests
+
+Set `FAKE_SERVICES=true` to use in-memory fakes for storage, transcription,
+and AI summarization. No external credentials are needed.
+
+## Database schema
+
+Tables: `users`, `meetings`, `processing_jobs`, `transcript_segments`,
+`summaries`, `action_items`, `waitlist_entries`.
+
+Migrations live in `drizzle/` and are applied with:
 
 ```sh
-docker run -d --name amet-pg \
-  -e POSTGRES_USER=amet -e POSTGRES_PASSWORD=localdev -e POSTGRES_DB=amet \
-  -p 127.0.0.1:5432:5432 postgres:17
+pnpm db:migrate
 ```
 
-Then set `DATABASE_URL=postgresql://amet:localdev@127.0.0.1:5432/amet`.
+## API routes
 
-## Waitlist API
+All routes under `/api/meetings/` require authentication. All data is scoped
+to the signed-in user; accessing another user's meeting returns 404.
 
-`POST /api/waitlist` — public, rate-limited to 5 requests per minute per IP.
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/meetings` | List user's meetings |
+| POST | `/api/meetings` | Create meeting with pre-signed upload URL |
+| GET | `/api/meetings/:id` | Get meeting with transcript, summary, actions |
+| GET | `/api/meetings/:id/status` | Poll processing job statuses |
+| POST | `/api/meetings/:id/retry` | Retry failed processing jobs |
+| POST | `/api/meetings/:id/process` | Process next pending job |
+| PATCH | `/api/meetings/:id/summary` | Update or regenerate summary headings |
+| GET/PATCH | `/api/meetings/:id/transcript` | Read or edit transcript segments |
+| PATCH | `/api/meetings/:id/actions/:actionId` | Toggle or edit action item |
 
-The rate-limit key source depends on `TRUST_PROXY_HEADERS`:
+## Processing pipeline
 
-- `true` — per-client keys from `X-Forwarded-For` / `X-Real-IP`. Only set this
-  behind a proxy or platform that OVERWRITES `X-Forwarded-For` with the real
-  client address (e.g. Vercel).
-- unset/`false` — in development, client-sent forwarding headers are ignored
-  and all direct traffic shares one bucket; in production the endpoint fails
-  closed (503, with a one-time server-side setup error) until the flag is
-  configured, rather than trusting spoofable headers or letting one client
-  block a shared bucket for everyone.
+1. **Upload**: Browser uploads audio directly to R2 via pre-signed URL
+2. **Transcription**: AssemblyAI transcribes with speaker diarisation
+3. **Summary**: Anthropic Claude generates structured summary (key points,
+   decisions, next steps) plus action items with owner hints
+4. **Action items**: Toggle done, edit description or owner
 
-Body: `{ "email": string, "name"?: string, "source"?: string }`
-
-Responses:
-
-- `200` — accepted. A duplicate email returns exactly the same response, so
-  the waitlist cannot be probed for existing addresses.
-- `400` — invalid email, name, or body.
-- `429` — rate limited.
-- `500` — unexpected server error (details logged server-side only).
-
-Entries are stored in `waitlist_entries` (`id`, `email` unique, `name`
-nullable, `source`, `created_at`).
+Failed jobs retry automatically with exponential backoff (up to 3 attempts).
+Failed meetings show a retry button.
 
 ## Tests
 
-With the app running and `DATABASE_URL` set. Either `pnpm dev`, or a
-production server (`pnpm build && pnpm start`) with `TRUST_PROXY_HEADERS=true`
-in `.env.local`:
-
 ```sh
-pnpm test:waitlist   # integration (needs the running app) + unit tests
-pnpm test:unit       # unit tests only, no app or database needed
-```
+# Pipeline tests (needs DATABASE_URL, runs against fakes)
+pnpm test:pipeline
 
-Integration tests cover a valid submission (row verified in the DB), a blank
-optional name (the untouched browser field), invalid email and over-length
-name rejection, a duplicate indistinguishable from success, and rate
-limiting. Unit tests cover the rate-limit key resolution: spoofed
-`X-Forwarded-For` never changes the bucket, unconfigured production fails
-closed, and trusted mode derives per-client keys.
+# Waitlist integration + unit tests (needs running app)
+pnpm test:waitlist
+
+# Unit tests only
+pnpm test:unit
+```
