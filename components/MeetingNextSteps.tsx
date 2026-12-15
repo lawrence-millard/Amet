@@ -39,22 +39,22 @@ export function MeetingNextSteps({
   return (
     <section
       aria-labelledby={`next-steps-${meetingId}`}
-      className="relative mb-7 rounded-xl border border-accent/20 bg-accent-soft/45 p-5"
+      className="relative mb-7 rounded-xl border border-border bg-accent p-5"
     >
       <button
         type="button"
         onClick={dismiss}
         aria-label="Dismiss meeting next steps"
-        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-surface hover:text-ink"
+        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </button>
-      <p className="text-meta font-semibold uppercase tracking-[0.12em] text-accent">
+      <p className="text-meta font-semibold uppercase tracking-[0.12em] text-foreground">
         Your meeting is ready
       </p>
-      <h2 id={`next-steps-${meetingId}`} className="mt-1.5 pr-8 text-h3 font-semibold text-ink">
+      <h2 id={`next-steps-${meetingId}`} className="mt-1.5 pr-8 text-h3 font-semibold text-foreground">
         What would you like to do next?
       </h2>
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -96,14 +96,14 @@ function NextStepButton({
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-h-16 items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-left transition-colors hover:border-accent/40 hover:bg-surface-2 sm:block sm:px-3.5"
+      className="group flex min-h-16 items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left transition-colors hover:border-ring hover:bg-accent sm:block sm:px-3.5"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-foreground">
         <NextStepIcon icon={icon} />
       </span>
       <span className="block sm:mt-3">
-        <span className="block text-ui-sm font-semibold text-ink">{label}</span>
-        <span className="mt-0.5 block text-meta leading-relaxed text-ink-2">{description}</span>
+        <span className="block text-ui-sm font-semibold text-foreground">{label}</span>
+        <span className="mt-0.5 block text-meta leading-relaxed text-muted-foreground">{description}</span>
       </span>
     </button>
   );

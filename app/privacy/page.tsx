@@ -21,7 +21,7 @@ function Section({
 }) {
   return (
     <section className="mt-10">
-      <h2 className="text-h3 font-semibold text-ink">{title}</h2>
+      <h2 className="text-h3 font-semibold text-foreground">{title}</h2>
       <div className="mt-3 space-y-3">{children}</div>
     </section>
   );
@@ -34,16 +34,16 @@ export default function PrivacyPage() {
       <main className="flex-1">
         <div
           role="note"
-          className="border-b border-warn/30 bg-warn-soft px-6 py-3 text-center text-ui-sm font-semibold text-warn"
+          className="border-b border-warning/32 bg-warning/10 px-6 py-3 text-center text-ui-sm font-semibold text-warning-foreground"
         >
           Amet is in development — the formal privacy policy will be published
           with the first release, before any real recordings are collected.
         </div>
         <article className="mx-auto max-w-2xl px-6 py-16">
-          <h1 className="text-h1 font-semibold tracking-tight text-ink">
+          <h1 className="text-h1 font-semibold tracking-tight text-foreground">
             Privacy &amp; data retention
           </h1>
-          <p className="mt-6 text-body leading-relaxed text-ink-2">
+          <p className="mt-6 text-body leading-relaxed text-muted-foreground">
             This page describes, in plain terms, what Amet stores, where it
             lives, who processes it, and exactly what happens when you delete a
             meeting or your account. Every statement here describes how the
@@ -51,7 +51,7 @@ export default function PrivacyPage() {
           </p>
 
           <Section title="What Amet stores">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               Amet never joins your calls or records anything on its own. When
               you use the app, the following is stored for your account: the
               meetings you add (title, duration, format, language), the
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Where your data lives">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               All text data — transcripts, summaries, action items, questions
               and answers, meeting details — is stored in a PostgreSQL database
               hosted by Neon. Recordings are stored as audio files in
@@ -75,14 +75,14 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Your recordings">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               A recording is uploaded directly from your browser to Cloudflare
               R2 through a pre-signed URL that expires after five minutes — the
               audio does not pass through the application server. To transcribe
               it, the processing service downloads the recording and sends it
               to Groq (the Whisper large-v3-turbo speech-to-text model).
             </p>
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               Once transcription has finished and the transcript segments are
               safely stored, Amet deletes the recording from R2 and removes the
               temporary server copy. If storage deletion fails, the recording
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Pasted transcripts">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               If you paste a transcript instead of uploading a recording, no
               audio is involved at all. The pasted text is stored in the
               database like any other meeting content, and summaries and action
@@ -101,23 +101,23 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Who processes your data">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               A small number of services process data on Amet&apos;s behalf:
             </p>
-            <ul className="list-disc space-y-2 pl-6 text-body leading-relaxed text-ink-2">
+            <ul className="list-disc space-y-2 pl-6 text-body leading-relaxed text-muted-foreground">
               <li>
-                <strong className="font-semibold text-ink">Clerk</strong> —
+                <strong className="font-semibold text-foreground">Clerk</strong> —
                 account creation and sign-in. Your email address and name come
                 from your Clerk account.
               </li>
               <li>
-                <strong className="font-semibold text-ink">Groq</strong> —
+                <strong className="font-semibold text-foreground">Groq</strong> —
                 transcription. When you upload a recording, the audio is sent
                 to Groq&apos;s speech-to-text API. Groq&apos;s terms do not
                 permit training its models on your data.
               </li>
               <li>
-                <strong className="font-semibold text-ink">OpenRouter</strong>{" "}
+                <strong className="font-semibold text-foreground">OpenRouter</strong>{" "}
                 — summaries and question answering. The transcript text (and
                 your question, when you ask one) is sent to a language model
                 through OpenRouter. Free third-party models are used, and
@@ -125,23 +125,23 @@ export default function PrivacyPage() {
                 model selected.
               </li>
               <li>
-                <strong className="font-semibold text-ink">Neon</strong> —
+                <strong className="font-semibold text-foreground">Neon</strong> —
                 hosting of the PostgreSQL database that holds your account and
                 meeting data.
               </li>
               <li>
-                <strong className="font-semibold text-ink">Cloudflare</strong>{" "}
+                <strong className="font-semibold text-foreground">Cloudflare</strong>{" "}
                 — storage of your recordings in R2 object storage.
               </li>
               <li>
-                <strong className="font-semibold text-ink">Vercel</strong> —
+                <strong className="font-semibold text-foreground">Vercel</strong> —
                 hosting of the application.
               </li>
             </ul>
           </Section>
 
           <Section title="Deleting a meeting">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               When you delete a meeting, Amet permanently erases its recording,
               pasted or generated transcript, summary, action items, questions
               and answers, processing history, and meeting details. If the
@@ -152,7 +152,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Deleting your account">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               Deleting your account from Settings permanently removes
               everything: every recording from storage, all meetings,
               transcripts, summaries, action items, questions and answers from
@@ -166,7 +166,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="The waitlist">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               The only data the public website collects is the email address
               (and optional name) you submit to the waitlist. It is used solely
               to tell you when the first release is ready, and it is removed on
@@ -175,7 +175,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="What comes next">
-            <p className="text-body leading-relaxed text-ink-2">
+            <p className="text-body leading-relaxed text-muted-foreground">
               This page describes today&apos;s behaviour. A complete privacy
               policy covering the full retention policy will be published with
               the first release, before any real recordings are collected, and

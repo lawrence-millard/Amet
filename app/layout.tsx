@@ -1,4 +1,4 @@
-import { Inter, Instrument_Serif } from "next/font/google";
+import localFont from "next/font/local";
 import type { Metadata } from "next";
 
 import { ClerkProviderGate } from "@/components/ClerkProviderGate";
@@ -6,16 +6,25 @@ import { baseOpenGraph, siteUrl } from "@/lib/site";
 
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+const text = localFont({
+  src: "./fonts/CalSansTextUI-latin.woff2",
+  weight: "400 700",
+  variable: "--font-text",
+  display: "swap",
 });
 
-const display = Instrument_Serif({
+const heading = localFont({
+  src: "./fonts/CalSans-latin.woff2",
+  weight: "400 700",
+  variable: "--font-cal-sans",
+  display: "swap",
+});
+
+const mono = localFont({
+  src: "./fonts/PaperMono-latin.woff2",
   weight: "400",
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-instrument-serif",
+  variable: "--font-paper-mono",
+  display: "swap",
 });
 
 const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
@@ -44,10 +53,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${display.variable}`}
+      className={`${text.variable} ${heading.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
-      <body className="bg-paper font-sans text-ink antialiased">
+      <body className="bg-background font-sans text-foreground antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <ClerkProviderGate>{children}</ClerkProviderGate>
       </body>

@@ -11,7 +11,7 @@ type Status =
   | { state: "error"; message: string };
 
 const inputClass =
-  "h-10 w-full rounded-md border border-line-strong bg-surface px-3.5 text-ui text-ink transition-colors duration-150 ease-out-soft placeholder:text-ink-3 hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15";
+  "h-10 w-full rounded-md border border-input bg-card px-3.5 text-ui text-foreground transition-colors duration-150 ease-out-soft placeholder:text-muted-foreground/72 hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24";
 
 export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
   const emailId = useId();
@@ -75,11 +75,11 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
   if (status.state === "success") {
     return (
       <div
-        className="w-full max-w-md rounded-lg border border-positive/25 bg-positive-soft p-5 text-left"
+        className="w-full max-w-md rounded-lg border border-success/32 bg-success/10 p-5 text-left"
         role="status"
       >
-        <p className="text-ui font-semibold text-positive">{status.message}</p>
-        <p className="mt-1 text-ui-sm text-positive">
+        <p className="text-ui font-semibold text-success-foreground">{status.message}</p>
+        <p className="mt-1 text-ui-sm text-success-foreground">
           No spam — one email when the first release is ready, that&apos;s it.
         </p>
       </div>
@@ -94,7 +94,7 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
         <div className="flex-1">
           <label
             htmlFor={emailId}
-            className="block text-ui-sm font-medium text-ink"
+            className="block text-ui-sm font-medium text-foreground"
           >
             Email address
           </label>
@@ -114,9 +114,9 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
         <div className="sm:w-44">
           <label
             htmlFor={nameId}
-            className="block text-ui-sm font-medium text-ink"
+            className="block text-ui-sm font-medium text-foreground"
           >
-            Name <span className="font-normal text-ink-3">(optional)</span>
+            Name <span className="font-normal text-muted-foreground">(optional)</span>
           </label>
           <input
             id={nameId}
@@ -134,16 +134,16 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
       <button
         type="submit"
         disabled={submitting}
-        className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
+        className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-md bg-primary px-5 text-ui font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 active:translate-y-px disabled:pointer-events-none disabled:opacity-50"
       >
         {submitting ? "Joining…" : "Join the waitlist"}
       </button>
-      <p className="mt-3 text-meta text-ink-3">
+      <p className="mt-3 text-meta text-muted-foreground">
         One email when the first release is ready. No spam, and you can ask us
         to remove you at any time.
       </p>
       {status.state === "error" && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-meta text-danger" role="alert">
+        <p className="mt-1.5 flex items-center gap-1.5 text-meta text-destructive-foreground" role="alert">
           <svg
             width="12"
             height="12"

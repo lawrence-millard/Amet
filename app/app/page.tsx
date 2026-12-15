@@ -154,7 +154,7 @@ export default function DashboardPage() {
         >
           <Link
             href="/sign-in"
-            className="inline-flex h-10 items-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on no-underline transition-colors hover:bg-accent-strong"
+            className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-ui font-medium text-primary-foreground no-underline transition-colors hover:bg-primary/90"
           >
             Sign in
           </Link>
@@ -172,13 +172,13 @@ export default function DashboardPage() {
       }`}
     >
       <div className="flex items-center justify-between">
-        <h1 className="text-h1 font-semibold tracking-tight text-ink">
+        <h1 className="text-h1 font-semibold tracking-tight text-foreground">
           Meetings
         </h1>
         {(loading || meetingsError || meetings.length > 0 || searchResults !== null) && (
           <Link
             href="/app/upload"
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong"
+            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-ui font-medium text-primary-foreground no-underline transition-colors duration-150 ease-out-soft hover:bg-primary/90"
           >
             <svg
               width="14"
@@ -208,7 +208,7 @@ export default function DashboardPage() {
             viewBox="0 0 16 16"
             fill="none"
             aria-hidden="true"
-            className="text-ink-3"
+            className="text-muted-foreground"
           >
             <path
               d="M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11ZM14 14l-3.5-3.5"
@@ -226,12 +226,12 @@ export default function DashboardPage() {
           value={searchQuery}
           onChange={(e) => handleSearchInput(e.target.value)}
           placeholder="Search your meetings…"
-          className="h-11 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-10 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+          className="h-11 w-full rounded-lg border border-input bg-card pl-10 pr-10 text-ui text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
         />
         {(searchQuery || searchResults) && (
           <button
             onClick={clearSearch}
-            className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-ink-3 transition-colors duration-150 ease-out-soft hover:text-ink cursor-pointer"
+            className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-muted-foreground transition-colors duration-150 ease-out-soft hover:text-foreground cursor-pointer"
             aria-label="Clear search"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -252,7 +252,7 @@ export default function DashboardPage() {
               />
             ) : (
               <>
-            <p className="mb-4 text-ui-sm text-ink-2" aria-live="polite">
+            <p className="mb-4 text-ui-sm text-muted-foreground" aria-live="polite">
               {searching
                 ? "Searching…"
                 : searchResults.length === 0
@@ -263,16 +263,16 @@ export default function DashboardPage() {
               <ul className="space-y-4">
                 {groupByMeeting(searchResults).map((group) => (
                   <li key={group.meeting.meetingId}>
-                    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-                      <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
+                    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
+                      <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
                         <div className="min-w-0 flex-1">
                           <Link
                             href={`/app/meetings/${group.meeting.meetingId}`}
-                            className="block truncate text-ui font-medium text-ink transition-colors duration-150 ease-out-soft hover:text-accent"
+                            className="block truncate text-ui font-medium text-foreground transition-colors duration-150 ease-out-soft hover:text-foreground"
                           >
                             {group.meeting.meetingTitle}
                           </Link>
-                          <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
+                          <p className="mt-0.5 text-meta text-muted-foreground tabular-nums">
                             {new Date(group.meeting.meetingCreatedAt).toLocaleDateString("en-GB", {
                               day: "numeric",
                               month: "short",
@@ -282,7 +282,7 @@ export default function DashboardPage() {
                         </div>
                         <StatusBadge status={group.meeting.meetingStatus} />
                       </div>
-                      <ul className="divide-y divide-line/70">
+                      <ul className="divide-y divide-border">
                         {group.hits.map((r, i) => (
                           <li key={r.segmentId ?? `${r.meetingId}-summary-${i}`}>
                             <Link
@@ -291,27 +291,27 @@ export default function DashboardPage() {
                                   ? `/app/meetings/${r.meetingId}?segment=${r.segmentId}`
                                   : `/app/meetings/${r.meetingId}`
                               }
-                              className="group flex items-start gap-3 px-5 py-3.5 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
+                              className="group flex items-start gap-3 px-5 py-3.5 no-underline transition-colors duration-150 ease-out-soft hover:bg-muted"
                             >
                               {r.matchTime !== null ? (
-                                <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium tabular-nums text-ink-2 group-hover:bg-accent-soft group-hover:text-accent">
+                                <span className="mt-0.5 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-meta font-medium tabular-nums text-muted-foreground group-hover:bg-accent group-hover:text-foreground">
                                   {formatTime(r.matchTime)}
                                 </span>
                               ) : (
-                                <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium text-ink-2 group-hover:bg-accent-soft group-hover:text-accent">
+                                <span className="mt-0.5 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-meta font-medium text-muted-foreground group-hover:bg-accent group-hover:text-foreground">
                                   {r.segmentId ? "Transcript" : "Summary"}
                                 </span>
                               )}
-                              <p className="min-w-0 flex-1 text-ui-sm leading-relaxed text-ink-2 line-clamp-2">
+                              <p className="min-w-0 flex-1 text-ui-sm leading-relaxed text-muted-foreground line-clamp-2">
                                 {r.speakerLabel && (
-                                  <span className="font-medium text-ink">
+                                  <span className="font-medium text-foreground">
                                     {r.speakerLabel}:{" "}
                                   </span>
                                 )}
                                 {r.snippet}
                               </p>
                               <svg
-                                className="mt-1 shrink-0 text-line-strong transition-colors duration-150 ease-out-soft group-hover:text-ink-3"
+                                className="mt-1 shrink-0 text-muted-foreground/50 transition-colors duration-150 ease-out-soft group-hover:text-muted-foreground"
                                 width="12"
                                 height="12"
                                 viewBox="0 0 14 14"
@@ -359,18 +359,18 @@ export default function DashboardPage() {
             ) : meetings.length === 0 ? (
               <FirstRunGuide userId={userId ?? "current"} />
             ) : (
-              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-card">
                 {meetings.map((m) => (
                   <li key={m.id}>
                     <Link
                       href={`/app/meetings/${m.id}`}
-                      className="group flex items-center gap-4 px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
+                      className="group flex items-center gap-4 px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-muted"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-ui font-medium text-ink">
+                        <p className="truncate text-ui font-medium text-foreground">
                           {m.title}
                         </p>
-                        <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
+                        <p className="mt-0.5 text-meta text-muted-foreground tabular-nums">
                           {m.createdAt
                             ? new Date(m.createdAt).toLocaleDateString("en-GB", {
                                 day: "numeric",
@@ -386,7 +386,7 @@ export default function DashboardPage() {
                       </div>
                       <StatusBadge status={m.status} />
                       <svg
-                        className="shrink-0 text-line-strong transition-colors duration-150 ease-out-soft group-hover:text-ink-3"
+                        className="shrink-0 text-muted-foreground/50 transition-colors duration-150 ease-out-soft group-hover:text-muted-foreground"
                         width="14"
                         height="14"
                         viewBox="0 0 14 14"
@@ -423,13 +423,13 @@ function RequestError({
   return (
     <div
       role="alert"
-      className="rounded-lg border border-danger/20 bg-danger-soft px-5 py-4"
+      className="rounded-lg border border-destructive/32 bg-destructive/8 px-5 py-4"
     >
-      <p className="text-ui text-danger">{message}</p>
+      <p className="text-ui text-destructive-foreground">{message}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-3 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger-soft cursor-pointer"
+        className="mt-3 inline-flex h-9 items-center rounded-md border border-destructive/32 bg-card px-4 text-ui font-medium text-destructive-foreground transition-colors duration-150 ease-out-soft hover:bg-destructive/8 cursor-pointer"
       >
         Try again
       </button>
@@ -467,8 +467,8 @@ function groupByMeeting(results: SearchResult[]): ResultGroup[] {
 
 function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
   return (
-    <div className="rounded-lg border border-line bg-surface px-6 py-12 text-center shadow-card">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-ink-3">
+    <div className="rounded-lg border border-border bg-card px-6 py-12 text-center shadow-card">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <svg
           width="20"
           height="20"
@@ -483,20 +483,20 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
           <path d="M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11ZM14 14l-3.5-3.5" />
         </svg>
       </div>
-      <h2 className="mt-4 text-h3 font-semibold text-ink">
+      <h2 className="mt-4 text-h3 font-semibold text-foreground">
         No matches for &ldquo;{query.trim()}&rdquo;
       </h2>
-      <ul className="mx-auto mt-3 max-w-sm list-disc space-y-1 text-left text-ui-sm leading-relaxed text-ink-2">
+      <ul className="mx-auto mt-3 max-w-sm list-disc space-y-1 text-left text-ui-sm leading-relaxed text-muted-foreground">
         <li>Check the spelling, or try a different word.</li>
         <li>Fewer words find more — one or two work best.</li>
         <li>
-          Use <span className="font-medium text-ink">&ldquo;quotes&rdquo;</span>{" "}
+          Use <span className="font-medium text-foreground">&ldquo;quotes&rdquo;</span>{" "}
           for an exact phrase.
         </li>
       </ul>
       <button
         onClick={onClear}
-        className="mt-5 inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-4 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+        className="mt-5 inline-flex h-9 items-center rounded-md border border-input bg-card px-4 text-ui font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
       >
         Clear search
       </button>
