@@ -183,3 +183,56 @@ test("cron: reclaims a job a killed invocation left running", { skip: skipDb }, 
     await db.delete(schema.users).where(eq(schema.users.id, user.id));
   }
 });
+
+test("cron: a job that keeps stalling exhausts its attempts", { skip: skipDb }, async () => {
+  const { db, schema } = await import("../db/index.ts");
+  const { eq } = await import("drizzle-orm");
+  const { enableFakeServices } = await import("../lib/services/index.ts");
+
+  enableFakeServices();
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ clerkId: `cron-exhaust-${Date.now()}`, email: "cron-exhaust@test.example.com" })
+    .returning();
+  const [meeting] = await db
+    .insert(schema.meetings)
+    .values({
+      userId: user.id,
+      title: "Stalled too often",
+      sourceType: "upload",
+      audioR2Key: "fake/exhausted.mp3",
+      status: "processing",
+    })
+    .returning();
+  await db.insert(schema.processingJobs).values({
+    meetingId: meeting.id,
+    jobType: "transcription",
+    status: "running",
+    attempt: 3,
+    maxAttempts: 3,
+    startedAt: new Date(Date.now() - 20 * 60 * 1000),
+  });
+
+  try {
+    const GET = await routeGet();
+    const response = await GET(cronRequest("Bearer test-cron-secret"));
+    const body = await response.json();
+    assert.equal(body.processed, 0, "nothing runnable is left");
+
+    const job = await db.query.processingJobs.findFirst({
+      where: (j, { eq: e }) => e(j.meetingId, meeting.id),
+    });
+    assert.equal(job?.status, "failed", "a job that keeps dying must stop retrying");
+    assert.equal(job?.attempt, 4);
+
+    const stored = await db.query.meetings.findFirst({
+      where: (m, { eq: e }) => e(m.id, meeting.id),
+    });
+    assert.equal(stored?.status, "failed");
+  } finally {
+    await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, meeting.id));
+    await db.delete(schema.meetings).where(eq(schema.meetings.id, meeting.id));
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  }
+});

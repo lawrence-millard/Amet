@@ -13,6 +13,12 @@ export const maxDuration = 60;
 /** Jobs per invocation. Kept small so one call stays inside the function limit. */
 export const MAX_JOBS_PER_INVOCATION = 3;
 
+/**
+ * Stop claiming new jobs after this much elapsed time, so a slow job is never
+ * started with too little time left to record its outcome before maxDuration.
+ */
+const INVOCATION_BUDGET_MS = 45_000;
+
 function isAuthorised(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
@@ -26,8 +32,11 @@ export async function GET(request: Request) {
 
   const jobs: JobRun[] = [];
   const errors: string[] = [];
+  const startedAt = Date.now();
 
   for (let i = 0; i < MAX_JOBS_PER_INVOCATION; i++) {
+    if (Date.now() - startedAt > INVOCATION_BUDGET_MS) break;
+
     let run: JobRun | null;
     try {
       run = await runNextJob();

@@ -6,7 +6,7 @@
 
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { claimAnyJob, processNextJob } from "./pipeline";
+import { claimAnyJob, claimJob, processNextJob } from "./pipeline";
 
 export interface JobRun {
   jobId: string;
@@ -17,13 +17,33 @@ export interface JobRun {
   lastError: string | null;
 }
 
+interface ClaimedJob {
+  id: string;
+  meetingId: string;
+  jobType: string;
+  attempt: number;
+  maxAttempts: number;
+}
+
 /**
- * Run at most one pending job. Returns null when the queue is empty, otherwise
- * the outcome of the job that ran.
+ * Run at most one pending job for any meeting. Returns null when the queue is
+ * empty, otherwise the outcome of the job that ran.
  */
 export async function runNextJob(): Promise<JobRun | null> {
   const claimed = await claimAnyJob();
-  if (!claimed) return null;
+  return claimed ? runClaimedJob(claimed) : null;
+}
+
+/**
+ * Run the next pending job for one meeting only, so an inline run cannot pick
+ * up another meeting's work.
+ */
+export async function runJobForMeeting(meetingId: string): Promise<JobRun | null> {
+  const claimed = await claimJob(meetingId);
+  return claimed ? runClaimedJob(claimed) : null;
+}
+
+async function runClaimedJob(claimed: ClaimedJob): Promise<JobRun> {
 
   const meeting = await db.query.meetings.findFirst({
     where: (m, { eq: e }) => e(m.id, claimed.meetingId),

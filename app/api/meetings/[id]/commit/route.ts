@@ -9,7 +9,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage } from "@/lib/services";
-import { runNextJob } from "@/lib/services/jobs";
+import { runJobForMeeting } from "@/lib/services/jobs";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -131,13 +131,13 @@ export async function POST(
     );
   }
 
-  // Optional fallback for platforms without a frequent cron: run one job before
-  // answering. Bounded by the function duration; whatever is left waits for the
-  // next drain, and a stalled run is reclaimed by the claim.
+  // Optional fallback for platforms without a frequent cron: run one job for
+  // this meeting before answering. Bounded by the function duration; whatever is
+  // left waits for the next drain, and a stalled run is reclaimed by the claim.
   let inline: { jobType: string; status: string } | null = null;
   if (process.env.INLINE_FIRST_JOB === "true") {
     try {
-      const run = await runNextJob();
+      const run = await runJobForMeeting(id);
       if (run) inline = { jobType: run.jobType, status: run.status };
     } catch (error) {
       console.error(

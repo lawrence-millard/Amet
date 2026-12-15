@@ -18,7 +18,9 @@ import type { TranscriptionResult, TranscriptionService, TranscriptSegment } fro
 
 const GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const GROQ_MODEL = "whisper-large-v3-turbo";
-const REQUEST_TIMEOUT_MS = 120_000;
+// Kept below the route's 60 s function limit so a slow request fails with a
+// recorded error (and a retryable job) instead of being killed mid-flight.
+const DEFAULT_TIMEOUT_MS = 45_000;
 const SPEAKER_LABEL = "Speaker 1";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -84,7 +86,7 @@ export class GroqTranscriptionService implements TranscriptionService {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}` },
         body: form,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(requestTimeoutMs()),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -126,6 +128,11 @@ export class GroqTranscriptionService implements TranscriptionService {
   async cancel(_externalId: string): Promise<void> {
     // One request per transcription: there is nothing in flight to cancel.
   }
+}
+
+function requestTimeoutMs(): number {
+  const configured = Number(process.env.GROQ_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_TIMEOUT_MS;
 }
 
 function parseExternalId(externalId: string): ExternalId {

@@ -16,7 +16,7 @@ export interface JobStatus {
  * Uses a conditional UPDATE that only succeeds if status is 'pending'.
  * Returns the claimed job row, or null if no pending job exists.
  */
-async function claimJob(meetingId: string) {
+export async function claimJob(meetingId: string) {
   const rows = await db.execute(sql`
     UPDATE processing_jobs
     SET status = 'running', started_at = NOW(), updated_at = NOW()
@@ -42,14 +42,31 @@ async function claimJob(meetingId: string) {
 
 /**
  * Return jobs left 'running' by an invocation that died mid-flight (a killed
- * serverless function never gets to clean up) back to the queue.
+ * serverless function never gets to clean up) back to the queue. A reclaimed
+ * run counts as an attempt, and exhausting max_attempts fails the job and its
+ * meeting rather than retrying a job that keeps killing its invocation.
  */
 async function reclaimStalledJobs(): Promise<void> {
-  await db.execute(sql`
+  const rows = await db.execute(sql`
     UPDATE processing_jobs
-    SET status = 'pending', last_error = 'Reclaimed after a stalled run', updated_at = NOW()
+    SET attempt = attempt + 1,
+        status = CASE WHEN attempt + 1 > max_attempts THEN 'failed' ELSE 'pending' END,
+        last_error = 'Reclaimed after a stalled run',
+        completed_at = CASE WHEN attempt + 1 > max_attempts THEN NOW() ELSE completed_at END,
+        updated_at = NOW()
     WHERE status = 'running' AND started_at < NOW() - INTERVAL '10 minutes'
+    RETURNING meeting_id, status
   `);
+
+  const exhausted = (rows as unknown as Array<{ meeting_id: string; status: string }>).filter(
+    (row) => row.status === "failed",
+  );
+  for (const row of exhausted) {
+    await db.execute(sql`
+      UPDATE meetings SET status = 'failed', updated_at = NOW()
+      WHERE id = ${row.meeting_id}::uuid AND deleted_at IS NULL
+    `);
+  }
 }
 
 /**
