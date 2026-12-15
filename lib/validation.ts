@@ -1,6 +1,9 @@
 export const MAX_EMAIL_LENGTH = 254;
 export const MAX_NAME_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 50;
+export const MAX_QUESTION_LENGTH = 2_000;
+export const MAX_CUSTOM_HEADINGS = 10;
+export const MAX_CUSTOM_HEADING_LENGTH = 100;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -36,6 +39,54 @@ export function parseName(raw: unknown): ParsedName {
     };
   }
   return { ok: true, name };
+}
+
+export type ParsedQuestion =
+  | { ok: true; question: string }
+  | { ok: false; error: string };
+
+export function parseQuestion(raw: unknown): ParsedQuestion {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { ok: false, error: "Question is required." };
+  }
+  const question = raw.trim();
+  if (question.length > MAX_QUESTION_LENGTH) {
+    return {
+      ok: false,
+      error: `Question must be ${MAX_QUESTION_LENGTH} characters or fewer.`,
+    };
+  }
+  return { ok: true, question };
+}
+
+export type ParsedCustomHeadings =
+  | { ok: true; headings: string[] | undefined }
+  | { ok: false; error: string };
+
+export function parseCustomHeadings(raw: unknown): ParsedCustomHeadings {
+  if (raw === undefined) return { ok: true, headings: undefined };
+  if (!Array.isArray(raw) || raw.length > MAX_CUSTOM_HEADINGS) {
+    return {
+      ok: false,
+      error: `Headings must be an array of at most ${MAX_CUSTOM_HEADINGS} strings.`,
+    };
+  }
+
+  const headings: string[] = [];
+  for (const value of raw) {
+    if (typeof value !== "string" || !value.trim()) {
+      return { ok: false, error: "Each heading must be a non-empty string." };
+    }
+    const heading = value.trim();
+    if (heading.length > MAX_CUSTOM_HEADING_LENGTH) {
+      return {
+        ok: false,
+        error: `Each heading must be ${MAX_CUSTOM_HEADING_LENGTH} characters or fewer.`,
+      };
+    }
+    headings.push(heading);
+  }
+  return { ok: true, headings };
 }
 
 // Funnel events the landing page records. The fixed list keeps the

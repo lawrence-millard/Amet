@@ -6,6 +6,8 @@ import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { completeAccountDeletion } from "./deletion";
+
 export default function SettingsPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { user } = useUser();
@@ -26,8 +28,7 @@ export default function SettingsPage() {
     try {
       const res = await fetch("/api/me", { method: "DELETE" });
       if (res.ok) {
-        await signOut();
-        router.push("/");
+        await completeAccountDeletion(signOut, () => router.push("/"));
       } else {
         const json = await res.json();
         setDeleteError(json.error ?? "Failed to delete account.");

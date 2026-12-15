@@ -80,15 +80,11 @@ export default function PrivacyPage() {
               to Groq (the Whisper large-v3-turbo speech-to-text model).
             </p>
             <p className="text-body leading-relaxed text-ink-2">
-              Today, a recording is kept in storage for as long as its meeting
-              exists. Deleting the meeting or your account deletes the
-              recording from storage. Storage deletion is best-effort: if a
-              deletion fails (for example, during a storage outage), the
-              recording may remain in storage after the meeting or account is
-              gone. A recording is{" "}
-              <strong className="font-semibold text-ink">not</strong> deleted
-              automatically after transcription; we intend that to change
-              before the first release.
+              Once transcription has finished and the transcript segments are
+              safely stored, Amet deletes the recording from R2 and removes the
+              temporary server copy. If storage deletion fails, the recording
+              is kept so processing can retry. Deleting a meeting or your
+              account also removes any recording that remains.
             </p>
           </Section>
 
