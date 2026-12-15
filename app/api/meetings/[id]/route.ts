@@ -1,10 +1,13 @@
-// ─── GET /api/meetings/[id] — get one meeting; DELETE — soft-delete ─────────
+// ─── GET /api/meetings/[id] — get one meeting; DELETE — permanent delete ────
 
 import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { storage } from "@/lib/services";
+import {
+  hardDeleteMeeting,
+  MeetingStorageDeletionError,
+} from "@/lib/services/meeting-deletion";
 
 export async function GET(
   _request: Request,
@@ -93,7 +96,7 @@ export async function GET(
   });
 }
 
-// ─── DELETE /api/meetings/:id — soft-delete a meeting ────────────────────────
+// ─── DELETE /api/meetings/:id — permanently delete a meeting ────────────────
 
 export async function DELETE(
   _request: Request,
@@ -117,51 +120,24 @@ export async function DELETE(
     );
   }
 
-  // Cancel queued/running jobs — use 'cancelled' so the worker knows it was deliberate
-  await db
-    .update(schema.processingJobs)
-    .set({
-      status: "cancelled",
-      lastError: "Meeting deleted",
-      completedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(schema.processingJobs.meetingId, id),
-        eq(schema.processingJobs.status, "pending"),
-      ),
-    );
-
-  await db
-    .update(schema.processingJobs)
-    .set({
-      status: "cancelled",
-      lastError: "Meeting deleted",
-      completedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(schema.processingJobs.meetingId, id),
-        eq(schema.processingJobs.status, "running"),
-      ),
-    );
-
-  // Remove audio from storage
-  if (meeting.audioR2Key) {
-    try {
-      await storage().delete(meeting.audioR2Key);
-    } catch {
-      // Non-fatal: audio may already be gone
+  try {
+    await hardDeleteMeeting({
+      meetingId: id,
+      userId: dbId,
+      audioR2Key: meeting.audioR2Key,
+    });
+  } catch (error) {
+    if (error instanceof MeetingStorageDeletionError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Could not delete the recording. Meeting data has not been purged; please try again.",
+        },
+        { status: 502 },
+      );
     }
+    throw error;
   }
-
-  // Soft-delete the meeting
-  await db
-    .update(schema.meetings)
-    .set({ deletedAt: new Date(), updatedAt: new Date() })
-    .where(eq(schema.meetings.id, id));
 
   return NextResponse.json({ ok: true });
 }
