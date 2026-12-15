@@ -23,8 +23,15 @@ interface SearchResult {
   meetingTitle: string;
   meetingStatus: string;
   meetingCreatedAt: string;
-  excerpt: string;
+  segmentId: string | null;
   matchTime: number | null;
+  speakerLabel: string | null;
+  snippet: string;
+}
+
+interface ResultGroup {
+  meeting: SearchResult;
+  hits: SearchResult[];
 }
 
 export default function DashboardPage() {
@@ -171,46 +178,91 @@ export default function DashboardPage() {
         {/* Search results */}
         {searchResults !== null && (
           <div>
-            <p className="mb-4 text-ui-sm text-ink-2">
+            <p className="mb-4 text-ui-sm text-ink-2" aria-live="polite">
               {searching
                 ? "Searching…"
                 : searchResults.length === 0
-                  ? "No meetings match your search."
-                  : `${searchResults.length} meeting${searchResults.length === 1 ? "" : "s"} found`}
+                  ? ""
+                  : `${searchResults.length} passage${searchResults.length === 1 ? "" : "s"} in ${new Set(searchResults.map((r) => r.meetingId)).size} meeting${new Set(searchResults.map((r) => r.meetingId)).size === 1 ? "" : "s"}`}
             </p>
-            {searchResults.length > 0 && (
-              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-                {searchResults.map((r) => (
-                  <li key={r.meetingId}>
-                    <Link
-                      href={`/app/meetings/${r.meetingId}`}
-                      className="block px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
-                    >
-                      <div className="flex items-center gap-3">
+            {searchResults.length > 0 ? (
+              <ul className="space-y-4">
+                {groupByMeeting(searchResults).map((group) => (
+                  <li key={group.meeting.meetingId}>
+                    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+                      <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-ui font-medium text-ink">
-                            {r.meetingTitle}
-                          </p>
+                          <Link
+                            href={`/app/meetings/${group.meeting.meetingId}`}
+                            className="block truncate text-ui font-medium text-ink transition-colors duration-150 ease-out-soft hover:text-accent"
+                          >
+                            {group.meeting.meetingTitle}
+                          </Link>
                           <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
-                            {new Date(r.meetingCreatedAt).toLocaleDateString("en-GB", {
+                            {new Date(group.meeting.meetingCreatedAt).toLocaleDateString("en-GB", {
                               day: "numeric",
                               month: "short",
                               year: "numeric",
                             })}
                           </p>
                         </div>
-                        <StatusBadge status={r.meetingStatus} />
+                        <StatusBadge status={group.meeting.meetingStatus} />
                       </div>
-                      {r.excerpt && (
-                        <p className="mt-1.5 text-ui-sm leading-relaxed text-ink-2 line-clamp-2">
-                          {sanitizeExcerpt(r.excerpt)}
-                        </p>
-                      )}
-                    </Link>
+                      <ul className="divide-y divide-line/70">
+                        {group.hits.map((r, i) => (
+                          <li key={r.segmentId ?? `${r.meetingId}-summary-${i}`}>
+                            <Link
+                              href={
+                                r.segmentId
+                                  ? `/app/meetings/${r.meetingId}?segment=${r.segmentId}`
+                                  : `/app/meetings/${r.meetingId}`
+                              }
+                              className="group flex items-start gap-3 px-5 py-3.5 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2/60"
+                            >
+                              {r.matchTime !== null ? (
+                                <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium tabular-nums text-ink-2 group-hover:bg-accent-soft group-hover:text-accent">
+                                  {formatTime(r.matchTime)}
+                                </span>
+                              ) : (
+                                <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium text-ink-2 group-hover:bg-accent-soft group-hover:text-accent">
+                                  {r.segmentId ? "Transcript" : "Summary"}
+                                </span>
+                              )}
+                              <p className="min-w-0 flex-1 text-ui-sm leading-relaxed text-ink-2 line-clamp-2">
+                                {r.speakerLabel && (
+                                  <span className="font-medium text-ink">
+                                    {r.speakerLabel}:{" "}
+                                  </span>
+                                )}
+                                {r.snippet}
+                              </p>
+                              <svg
+                                className="mt-1 shrink-0 text-line-strong transition-colors duration-150 ease-out-soft group-hover:text-ink-3"
+                                width="12"
+                                height="12"
+                                viewBox="0 0 14 14"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  d="M4.5 3 9 7l-4.5 4"
+                                  stroke="currentColor"
+                                  strokeWidth="1.5"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </li>
                 ))}
               </ul>
-            )}
+            ) : !searching ? (
+              <NoResults query={searchQuery} onClear={clearSearch} />
+            ) : null}
           </div>
         )}
 
@@ -316,8 +368,62 @@ function formatDuration(seconds: number): string {
   return `${mins}m ${secs}s`;
 }
 
-function sanitizeExcerpt(html: string): string {
-  // Strip all HTML tags — ts_headline wraps matches in <b> tags,
-  // but we render plain text to prevent injection.
-  return html.replace(/<[^>]*>/g, "");
+function formatTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+function groupByMeeting(results: SearchResult[]): ResultGroup[] {
+  const groups: ResultGroup[] = [];
+  const byId = new Map<string, ResultGroup>();
+  for (const r of results) {
+    let group = byId.get(r.meetingId);
+    if (!group) {
+      group = { meeting: r, hits: [] };
+      byId.set(r.meetingId, group);
+      groups.push(group);
+    }
+    group.hits.push(r);
+  }
+  return groups;
+}
+
+function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+  return (
+    <div className="rounded-lg border border-line bg-surface px-6 py-12 text-center shadow-card">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-ink-3">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11ZM14 14l-3.5-3.5" />
+        </svg>
+      </div>
+      <h2 className="mt-4 text-h3 font-semibold text-ink">
+        No matches for &ldquo;{query.trim()}&rdquo;
+      </h2>
+      <ul className="mx-auto mt-3 max-w-sm list-disc space-y-1 text-left text-ui-sm leading-relaxed text-ink-2">
+        <li>Check the spelling, or try a different word.</li>
+        <li>Fewer words find more — one or two work best.</li>
+        <li>
+          Use <span className="font-medium text-ink">&ldquo;quotes&rdquo;</span>{" "}
+          for an exact phrase.
+        </li>
+      </ul>
+      <button
+        onClick={onClear}
+        className="mt-5 inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-4 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+      >
+        Clear search
+      </button>
+    </div>
+  );
 }
