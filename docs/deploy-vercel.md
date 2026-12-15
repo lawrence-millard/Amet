@@ -164,38 +164,29 @@ waiting for a finished transcript is not acceptable, so pick one of these.
 and redeploy. Nothing else changes, nothing to host, and the drain runs inside
 Vercel with `CRON_SECRET` already wired. Tradeoff: Pro is $20/month per member.
 
-**Best on Hobby: a free external scheduler hitting the same route every five
-minutes.** GitHub Actions needs no card and keeps a log you can read; cron-job.org
-takes two minutes to set up. Either way the request is
+**Best on Hobby: the scheduled workflow already in the repository.** No card and
+no hosting: `.github/workflows/drain.yml` calls the route every five minutes and
+fails the run on any non-2xx, so a wrong secret is visible in the Actions log.
+Nothing in the file needs editing — add two repository settings (**Settings →
+Secrets and variables → Actions**):
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `VERCEL_APP_URL` | `https://your-app.vercel.app` (no trailing slash needed) |
+| Secret | `CRON_SECRET` | the same value you gave Vercel |
+
+Then run it once by hand: **Actions → drain → Run workflow**. A green run with a
+`processed` count means it works; a 401 means the two `CRON_SECRET` values differ.
+That header is the only thing the route checks.
+
+The underlying request, if you would rather use cron-job.org or your own uptime
+monitor (**Create cronjob** → URL below, every 5 minutes,
+**Advanced → Headers** → `Authorization: Bearer <CRON_SECRET>`):
 
 ```bash
 curl -sS -H "Authorization: Bearer $CRON_SECRET" \
   https://your-app.vercel.app/api/cron/process
 ```
-
-and the header is the only thing that matters — without it the route answers 401.
-
-GitHub Actions, in the repository as `.github/workflows/drain.yml`
-(`CRON_SECRET` as a repository secret, never in the file):
-
-```yaml
-name: drain
-on:
-  schedule: [{ cron: "*/5 * * * *" }]
-  workflow_dispatch:
-jobs:
-  drain:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          curl -sS --fail-with-body -X GET \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://your-app.vercel.app/api/cron/process
-```
-
-cron-job.org instead: **Create cronjob** → URL as above, schedule every 5
-minutes, then under **Advanced → Headers** add
-`Authorization: Bearer <CRON_SECRET>`.
 
 What to expect from either free path:
 
