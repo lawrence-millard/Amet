@@ -412,24 +412,35 @@ export default function MeetingDetailPage() {
                   </p>
                 ) : (
                   <div className="divide-y divide-line/70">
-                    {groupSpeakers(transcript).map((group) => (
-                      <div
-                        key={group.key}
-                        className="flex gap-3 py-5 first:pt-0 last:pb-0 sm:gap-4"
-                      >
-                        <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
-                          {formatTime(group.startTimeSeconds)}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-ui-sm font-semibold text-ink">
-                            {group.speakerLabel}
-                          </p>
-                          <p className="mt-1 text-ui leading-relaxed text-ink">
-                            {group.texts.join(" ")}
-                          </p>
+                    {transcript.map((seg, i) => {
+                      const label = seg.speakerLabel;
+                      const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
+                      const showSpeaker = label !== null && label !== prevLabel;
+                      return (
+                        <div
+                          key={seg.id}
+                          className="flex gap-3 py-5 first:pt-0 last:pb-0 sm:gap-4"
+                        >
+                          <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
+                            {formatTime(seg.startTimeSeconds)}
+                          </span>
+                          <div className="min-w-0">
+                            {showSpeaker && (
+                              <p className="text-ui-sm font-semibold text-ink">
+                                {label}
+                              </p>
+                            )}
+                            <p
+                              className={`text-ui leading-relaxed text-ink ${
+                                showSpeaker ? "mt-1" : ""
+                              }`}
+                            >
+                              {seg.text}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -578,34 +589,6 @@ function JobStepIcon({ status }: { status: string }) {
       aria-hidden="true"
     />
   );
-}
-
-interface SpeakerGroup {
-  key: string;
-  speakerLabel: string;
-  startTimeSeconds: number;
-  texts: string[];
-}
-
-function groupSpeakers(
-  transcript: MeetingData["transcript"],
-): SpeakerGroup[] {
-  const groups: SpeakerGroup[] = [];
-  for (const seg of transcript) {
-    const label = seg.speakerLabel ?? "Unknown speaker";
-    const last = groups[groups.length - 1];
-    if (last && last.speakerLabel === label) {
-      last.texts.push(seg.text);
-    } else {
-      groups.push({
-        key: seg.id,
-        speakerLabel: label,
-        startTimeSeconds: seg.startTimeSeconds,
-        texts: [seg.text],
-      });
-    }
-  }
-  return groups;
 }
 
 function formatTime(seconds: number): string {
