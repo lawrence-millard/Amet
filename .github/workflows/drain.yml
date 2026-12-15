@@ -54,3 +54,13 @@ jobs:
             echo "::error::Drain failed with HTTP ${status}. A 401 means the CRON_SECRET here does not match the one in Vercel."
             exit 1
           fi
+
+          # The route answers 200 with ok:false when a job blew up mid-drain, so
+          # the status alone would report a broken queue as a green run.
+          ok=$(jq -r '.ok // false' response.json)
+          if [ "${ok}" != "true" ]; then
+            echo "::error::Drain returned ok=${ok} — the queue may be failing. Body: $(cat response.json)"
+            exit 1
+          fi
+
+          echo "Drained: $(jq -c '{processed, jobs: [.jobs[] | {jobType, status}]}' response.json)"
