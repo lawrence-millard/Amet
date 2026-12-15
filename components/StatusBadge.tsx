@@ -1,4 +1,5 @@
 const STATUS_STYLES: Record<string, string> = {
+  awaiting_upload: "border-info/20 bg-info-soft text-info",
   uploaded: "border-info/20 bg-info-soft text-info",
   processing: "border-warn/25 bg-warn-soft text-warn",
   completed: "border-positive/25 bg-positive-soft text-positive",
@@ -6,6 +7,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 const STATUS_LABELS: Record<string, string> = {
+  awaiting_upload: "Waiting for upload",
   uploaded: "Uploaded",
   processing: "Processing",
   completed: "Ready",

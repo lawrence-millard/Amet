@@ -8,7 +8,7 @@ import type {
 } from "./types";
 import { R2StorageService } from "./storage";
 import { FakeStorageService } from "./storage.fake";
-import { GroqTranscriptionService } from "./transcription.groq";
+import { GroqTranscriptionService, groqMaxFileBytes } from "./transcription.groq";
 import { FakeTranscriptionService } from "./transcription.fake";
 import { OpenRouterAIService } from "./ai";
 import { FakeAIService } from "./ai.fake";
@@ -101,6 +101,16 @@ export function ai(): AIService {
     }
   }
   return _ai;
+}
+
+/**
+ * The largest audio upload the configured transcriber can actually process,
+ * or null when the backend has no per-request cap (local Whisper). The Groq
+ * cap applies only when Groq is the configured transcriber — a local Whisper
+ * setup must keep accepting the recordings it can handle.
+ */
+export function uploadLimitBytes(): number | null {
+  return transcriberKind() === "groq" ? groqMaxFileBytes() : null;
 }
 
 /** Force fake services (for tests). */

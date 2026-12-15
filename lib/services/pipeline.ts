@@ -3,7 +3,8 @@
 import { eq, and, sql } from "drizzle-orm";
 import { unlink } from "node:fs/promises";
 import { db, schema } from "@/db";
-import { storage, transcription, ai } from "./index";
+import { storage, transcription, ai, uploadLimitBytes } from "./index";
+import { AudioTooLargeError } from "./transcription.groq";
 
 export interface JobStatus {
   jobType: string;
@@ -291,6 +292,14 @@ async function processTranscription(meetingId: string, jobId: string) {
   }
 
   const audioKey = meeting.audioR2Key ?? "";
+
+  // A file over the configured transcriber's per-request limit can never
+  // transcribe — fail it with the re-encode guidance instead of burning
+  // attempts on a guaranteed rejection.
+  const limitBytes = uploadLimitBytes();
+  if (meeting.audioSizeBytes && limitBytes !== null && meeting.audioSizeBytes > limitBytes) {
+    throw new AudioTooLargeError(meeting.audioSizeBytes, limitBytes);
+  }
 
   // Duration is written only after every segment is stored. Together with a
   // saved segment it is the durable checkpoint that lets a requeued completion

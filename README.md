@@ -174,5 +174,8 @@ pnpm test:ratelimit
 pnpm test:diarisation
 pnpm test:groq
 pnpm test:cron
+
+# Meeting recovery: retry attempt budgets and fresh upload URLs (DATABASE_URL)
+pnpm test:retry
 pnpm test:unit
 ```

@@ -174,6 +174,53 @@ test("groq: the request timeout shrinks to the invocation budget", async () => {
   }
 });
 
+test("groq: a 413 response carries the re-encode guidance", async () => {
+  const { dir, path } = await audioFixture("sample.mp3");
+  const mock = installFetch(
+    () =>
+      new Response('{"error":{"message":"audio file too large"}}', {
+        status: 413,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  try {
+    const service = await groqService();
+    const externalId = await service.submit(path, "en");
+    await assert.rejects(
+      service.poll(externalId),
+      /Groq transcription failed \(413\)[\s\S]*per-request limit[\s\S]*Re-encode/,
+    );
+  } finally {
+    mock.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("groq: an over-limit audio fails before any request, with re-encode guidance", async () => {
+  process.env.GROQ_MAX_FILE_MB = "1";
+  const dir = await mkdtemp(join(tmpdir(), "amet-groq-"));
+  const path = join(dir, "big.mp3");
+  await writeFile(path, Buffer.alloc(1024 * 1024 + 1, 7));
+  const mock = installFetch(() => Response.json(VERBOSE_JSON));
+  try {
+    const service = await groqService();
+    const externalId = await service.submit(path, "en");
+    await assert.rejects(
+      service.poll(externalId),
+      /over the 1\.0 MB per-request transcription limit[\s\S]*Re-encode/,
+    );
+    assert.equal(
+      mock.captured.length,
+      0,
+      "an over-limit file must not reach the transcription API",
+    );
+  } finally {
+    delete process.env.GROQ_MAX_FILE_MB;
+    mock.restore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 // ─── Database-backed: a Groq failure leaves a retryable job ─────────────────
 
 const connectionString = process.env.DATABASE_URL;
