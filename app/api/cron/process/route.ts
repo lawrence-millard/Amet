@@ -4,7 +4,7 @@
 // Bearer $CRON_SECRET". Each invocation claims and processes a small number of
 // jobs, then exits; nothing is kept alive between invocations.
 
-import { clearBudget, hasBudgetFor, startBudget } from "@/lib/services/budget";
+import { hasBudgetFor, withBudget } from "@/lib/services/budget";
 import { runNextJob, type JobRun } from "@/lib/services/jobs";
 
 export const runtime = "nodejs";
@@ -34,12 +34,10 @@ export async function GET(request: Request) {
     return Response.json({ ok: false, error: "Unauthorised." }, { status: 401 });
   }
 
-  startBudget(INVOCATION_BUDGET_MS);
+  return withBudget(INVOCATION_BUDGET_MS, async () => {
+    const jobs: JobRun[] = [];
+    const errors: string[] = [];
 
-  const jobs: JobRun[] = [];
-  const errors: string[] = [];
-
-  try {
     for (let i = 0; i < MAX_JOBS_PER_INVOCATION; i++) {
       if (!hasBudgetFor(MIN_TIME_TO_START_MS)) break;
 
@@ -59,14 +57,12 @@ export async function GET(request: Request) {
       // invocation rather than burning the remaining attempts in one call.
       if (run.status !== "completed") break;
     }
-  } finally {
-    clearBudget();
-  }
 
-  return Response.json({
-    ok: errors.length === 0,
-    processed: jobs.length,
-    jobs,
-    errors,
+    return Response.json({
+      ok: errors.length === 0,
+      processed: jobs.length,
+      jobs,
+      errors,
+    });
   });
 }

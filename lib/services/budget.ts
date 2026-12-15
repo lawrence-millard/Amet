@@ -2,37 +2,61 @@
 //
 // A serverless invocation is killed at maxDuration with no chance to persist
 // anything, which strands the job it was running. Routes that start work set a
-// deadline here, and long external calls (Groq) shrink their own timeout to fit
-// inside what is left, so the failure is recorded and the job stays retryable.
+// deadline here, and long external calls shrink their own timeout to fit inside
+// what is left, so the failure is recorded and the job stays retryable.
 //
-// The deadline is process-wide because the transcriber has no request context.
-// Overlapping invocations on one instance may therefore share it, so the budget
-// only ever tightens (an earlier deadline wins) and every route clears it when
-// its run ends; a stale or borrowed deadline then shortens a timeout into a
-// clean retryable failure rather than extending past a kill.
+// AsyncLocalStorage keeps overlapping invocations on one warm instance isolated:
+// clearing one request's budget cannot unbudget another request.
+
+import { AsyncLocalStorage } from "node:async_hooks";
 
 const RESERVE_MS = 5_000;
 
-let deadline: number | null = null;
+interface BudgetState {
+  deadline: number | null;
+}
+
+const context = new AsyncLocalStorage<BudgetState>();
 
 /**
  * Start a budget for this invocation, e.g. 45 s inside a 60 s function limit.
- * Never extends one already running: the earliest deadline wins.
+ * Never extends one already running in the same scope: the earliest wins.
  */
 export function startBudget(budgetMs: number): void {
   const next = Date.now() + budgetMs;
-  deadline = deadline === null ? next : Math.min(deadline, next);
+  const current = context.getStore();
+  if (current) {
+    current.deadline = current.deadline === null ? next : Math.min(current.deadline, next);
+  } else {
+    context.enterWith({ deadline: next });
+  }
+}
+
+/** Run one isolated invocation scope and always clear only its own budget. */
+export async function withBudget<T>(
+  budgetMs: number,
+  work: () => Promise<T>,
+): Promise<T> {
+  return context.run({ deadline: Date.now() + budgetMs }, async () => {
+    try {
+      return await work();
+    } finally {
+      clearBudget();
+    }
+  });
 }
 
 /** Milliseconds left before the invocation must stop, or null if unbudgeted. */
 export function remainingMs(): number | null {
-  if (deadline === null) return null;
+  const deadline = context.getStore()?.deadline;
+  if (deadline === undefined || deadline === null) return null;
   return deadline - Date.now();
 }
 
-/** Clear the budget once a budgeted run ends, so later work is unbudgeted. */
+/** Clear the current invocation's budget so its later work is unbudgeted. */
 export function clearBudget(): void {
-  deadline = null;
+  const current = context.getStore();
+  if (current) current.deadline = null;
 }
 
 /** Alias used by routes at the end of a run. */
