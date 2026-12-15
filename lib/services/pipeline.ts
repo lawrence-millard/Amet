@@ -1,6 +1,6 @@
 // ─── Processing pipeline — orchestrates transcription, summary, action items ──
 
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { unlink } from "node:fs/promises";
 import { db, schema } from "@/db";
 import { storage, transcription, ai, uploadLimitBytes } from "./index";
@@ -177,15 +177,41 @@ export async function processNextJob(
       };
     }
 
-    // Mark job as completed — only if still running
-    await db
-      .update(schema.processingJobs)
-      .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")));
+    const completed = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(schema.processingJobs)
+        .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(schema.processingJobs.id, job.id), eq(schema.processingJobs.status, "running")))
+        .returning({ id: schema.processingJobs.id });
+      if (!updated) return false;
+
+      // Completion and the next stage commit together. A failed enqueue leaves
+      // the parent running so the existing catch path makes it retryable.
+      if (job.jobType === "transcription") {
+        await tx.insert(schema.processingJobs).values({
+          meetingId,
+          jobType: "summary",
+          status: "pending",
+        });
+      } else if (job.jobType === "summary") {
+        await tx.insert(schema.processingJobs).values({
+          meetingId,
+          jobType: "action_items",
+          status: "pending",
+        });
+      } else if (job.jobType === "action_items") {
+        await tx
+          .update(schema.meetings)
+          .set({ status: "completed", updatedAt: new Date() })
+          .where(and(eq(schema.meetings.id, meetingId), isNull(schema.meetings.deletedAt)));
+      }
+
+      return true;
+    });
 
     return {
       jobType: job.jobType,
-      status: "completed",
+      status: completed ? "completed" : "cancelled",
       attempt: job.attempt,
     };
   } catch (error) {

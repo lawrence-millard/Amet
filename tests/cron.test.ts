@@ -197,6 +197,89 @@ test("jobs: overlapping drains cannot run action items before summary", { skip: 
   }
 });
 
+test("jobs: failed dependent enqueue rolls back completion and retries", { skip: skipDb }, async () => {
+  const { db, schema } = await import("../db/index.ts");
+  const { eq } = await import("drizzle-orm");
+  const { enableFakeServices } = await import("../lib/services/index.ts");
+  const { runNextJob } = await import("../lib/services/jobs.ts");
+
+  enableFakeServices();
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ clerkId: `enqueue-${Date.now()}`, email: "enqueue@test.example.com" })
+    .returning();
+  const [meeting] = await db
+    .insert(schema.meetings)
+    .values({
+      userId: user.id,
+      title: "Atomic dependent enqueue",
+      sourceType: "upload",
+      audioR2Key: "fake/atomic.mp3",
+      status: "uploaded",
+    })
+    .returning();
+  await db.insert(schema.processingJobs).values({
+    meetingId: meeting.id,
+    jobType: "transcription",
+    status: "pending",
+  });
+
+  const dropFailureTrigger = async () => {
+    await db.$client.unsafe("DROP TRIGGER IF EXISTS amet_fail_summary_enqueue ON processing_jobs");
+    await db.$client.unsafe("DROP FUNCTION IF EXISTS amet_fail_summary_enqueue()");
+  };
+  await dropFailureTrigger();
+
+  try {
+    await db.$client.unsafe(`
+      CREATE FUNCTION amet_fail_summary_enqueue() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.job_type = 'summary' THEN
+          RAISE EXCEPTION 'forced summary enqueue failure';
+        END IF;
+        RETURN NEW;
+      END;
+      $$
+    `);
+    await db.$client.unsafe(`
+      CREATE TRIGGER amet_fail_summary_enqueue
+      BEFORE INSERT ON processing_jobs
+      FOR EACH ROW EXECUTE FUNCTION amet_fail_summary_enqueue()
+    `);
+
+    const failed = await runNextJob();
+    assert.equal(failed?.status, "pending", "the parent must be retryable after enqueue failure");
+    assert.equal(failed?.attempt, 2);
+    assert.ok(failed?.lastError, "the enqueue failure must be recorded on the retryable parent");
+
+    const afterFailure = await db.query.processingJobs.findMany({
+      where: (j, { eq: e }) => e(j.meetingId, meeting.id),
+    });
+    assert.equal(afterFailure.length, 1, "no dependent job may be stranded or duplicated");
+    assert.equal(afterFailure[0].status, "pending", "completion must roll back with the failed enqueue");
+
+    await dropFailureTrigger();
+    const recovered = await runNextJob();
+    assert.equal(recovered?.status, "completed");
+
+    const afterRecovery = await db.query.processingJobs.findMany({
+      where: (j, { eq: e }) => e(j.meetingId, meeting.id),
+    });
+    assert.equal(afterRecovery.find((job) => job.jobType === "transcription")?.status, "completed");
+    assert.equal(afterRecovery.find((job) => job.jobType === "summary")?.status, "pending");
+  } finally {
+    await dropFailureTrigger();
+    await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, meeting.id));
+    await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, meeting.id));
+    await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, meeting.id));
+    await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, meeting.id));
+    await db.delete(schema.meetings).where(eq(schema.meetings.id, meeting.id));
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  }
+});
+
 test("cron: reclaims a job a killed invocation left running", { skip: skipDb }, async () => {
   const { db, schema } = await import("../db/index.ts");
   const { eq } = await import("drizzle-orm");
