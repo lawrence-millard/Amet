@@ -1,4 +1,5 @@
 import { WaitlistForm } from "@/components/WaitlistForm";
+import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -37,6 +38,12 @@ const features = [
     title: "Find any conversation again",
     body: "Search a word or phrase across everything you have added and jump straight to the matching moment. Your meetings stop disappearing into old notebooks and exports.",
   },
+];
+
+const exampleDecisions = [
+  { text: "Free tier stays.", time: "12:03" },
+  { text: "Seat limits move to Pro, with a 14-day grace period.", time: "18:26" },
+  { text: "Pricing page ships with the launch, not before.", time: "31:54" },
 ];
 
 const faqs = [
@@ -98,7 +105,21 @@ export default function Home() {
               <WaitlistForm />
             </div>
 
-            <div className="mx-auto mt-16 max-w-3xl text-left" aria-hidden="true">
+            <div className="mx-auto mt-14 max-w-3xl text-left" aria-hidden="true">
+              <p className="mb-3 flex items-center gap-1.5 text-meta font-medium text-ink-3">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  className="shrink-0 text-accent"
+                >
+                  <rect x="1.5" y="2" width="9" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.25" />
+                  <path d="M4 7.5h4M4 4.5h2.5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+                </svg>
+                Example — a summary Amet produces from a recording you upload
+              </p>
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
                 <div className="flex items-center justify-between border-b border-line px-6 py-4">
                   <div>
@@ -124,11 +145,37 @@ export default function Home() {
                     <h3 className="mt-5 text-ui font-semibold text-ink">
                       Decisions made
                     </h3>
-                    <p className="mt-2 text-ui leading-relaxed text-ink-2">
-                      Free tier stays. Seat limits move to Pro with a 14-day
-                      grace period. Pricing page ships with the launch, not
-                      before.
-                    </p>
+                    <ul className="mt-2.5 space-y-2">
+                      {exampleDecisions.map((decision) => (
+                        <li
+                          key={decision.time}
+                          className="flex items-start gap-2.5 text-ui leading-relaxed text-ink-2"
+                        >
+                          <svg
+                            className="mt-1 shrink-0 text-accent"
+                            width="12"
+                            height="12"
+                            viewBox="0 0 12 12"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M2.5 6l2.5 2.5L9.5 3.5"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                          <span>
+                            {decision.text}{" "}
+                            <span className="whitespace-nowrap text-meta text-ink-3">
+                              — from {decision.time}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                   <div className="rounded-lg bg-surface-2 p-4">
                     <h3 className="text-ui font-semibold text-ink">
@@ -289,7 +336,12 @@ export default function Home() {
               Join the waitlist and be first in when Amet opens.
             </p>
             <div className="mt-8 flex justify-center">
-              <WaitlistForm source="landing-cta" />
+              <WaitlistCtaLink
+                source="landing-footer"
+                className="inline-flex h-11 items-center justify-center rounded-md bg-accent px-8 text-body font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px"
+              >
+                Join the waitlist
+              </WaitlistCtaLink>
             </div>
           </div>
         </section>
