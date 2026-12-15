@@ -55,6 +55,10 @@ test("search: 60 requests a minute per user", async () => {
   await assertLimitTrips("search");
 });
 
+test("summary: 10 requests a minute per user", async () => {
+  await assertLimitTrips("summary");
+});
+
 test("upload: 10 requests a minute per user", async () => {
   await assertLimitTrips("upload");
 });
@@ -87,6 +91,7 @@ test("each protected route calls the limiter for its own endpoint", () => {
     { file: "app/api/meetings/[id]/ask/route.ts", endpoint: "ask" },
     { file: "app/api/meetings/[id]/export/route.ts", endpoint: "export" },
     { file: "app/api/search/route.ts", endpoint: "search" },
+    { file: "app/api/meetings/[id]/summary/route.ts", endpoint: "summary" },
     { file: "app/api/meetings/route.ts", endpoint: "upload" },
   ];
 
