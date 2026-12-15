@@ -76,6 +76,8 @@
   --warn-soft: #fbefd8;
   --danger: #b3261e;
   --danger-soft: #fbeae7;
+  --danger-strong: #99201a;      /* hover / pressed fill */
+  --danger-on: #ffffff;          /* text/icons on a danger fill */
   --info: #2e5e8c;
   --info-soft: #e7eff7;
 
@@ -111,6 +113,8 @@
   --warn-soft: #332a14;
   --danger: #e89284;
   --danger-soft: #3a2320;
+  --danger-strong: #f2a59b;
+  --danger-on: #2a1512;          /* dark ink on the bright fill */
   --info: #8fb5dc;
   --info-soft: #1c2b39;
 
@@ -138,6 +142,8 @@
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-on: var(--danger-on);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
 

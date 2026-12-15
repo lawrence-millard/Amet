@@ -152,7 +152,7 @@ export default function DashboardPage() {
           value={searchQuery}
           onChange={(e) => handleSearchInput(e.target.value)}
           placeholder="Search your meetings…"
-          className="h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-10 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft focus:border-accent focus:outline-none"
+          className="h-11 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-10 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
         />
         {(searchQuery || searchResults) && (
           <button
