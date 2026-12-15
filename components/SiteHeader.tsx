@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 
 function AuthControls() {
   return (
@@ -13,12 +14,12 @@ function AuthControls() {
             Sign in
           </button>
         </SignInButton>
-        <Link
-          href="/#waitlist"
+        <WaitlistCtaLink
+          source="header"
           className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px"
         >
           Join the waitlist
-        </Link>
+        </WaitlistCtaLink>
       </Show>
       <Show when="signed-in">
         <UserButton

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { db } from "@/db";
 import { waitlistEntries } from "@/db/schema";
+import { recordLandingEvent } from "@/lib/landing-events";
 import { resolveClientKey } from "@/lib/client-key";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -93,7 +94,10 @@ export async function POST(request: Request) {
 
   const payload = (body ?? {}) as Record<string, unknown>;
   const email = normalizeEmail(payload.email);
+  const source = normalizeSource(payload.source);
+
   if (!email) {
+    await recordLandingEvent("waitlist_error", source);
     return NextResponse.json(
       {
         ok: false,
@@ -105,13 +109,14 @@ export async function POST(request: Request) {
 
   const name = parseName(payload.name);
   if (!name.ok) {
+    await recordLandingEvent("waitlist_error", source);
     return NextResponse.json(
       { ok: false, error: name.error },
       { status: 400 },
     );
   }
 
-  const source = normalizeSource(payload.source);
+  await recordLandingEvent("waitlist_submit", source);
 
   try {
     await db.insert(waitlistEntries).values({
@@ -123,16 +128,19 @@ export async function POST(request: Request) {
     if (isDuplicateEmail(error)) {
       // Duplicate email: respond exactly like a fresh success so the
       // waitlist cannot be probed for existing addresses.
+      await recordLandingEvent("waitlist_success", source);
       return NextResponse.json({ ok: true, message: SUCCESS_MESSAGE });
     }
     console.error("waitlist insert failed", {
       name: error instanceof Error ? error.name : typeof error,
     });
+    await recordLandingEvent("waitlist_error", source);
     return NextResponse.json(
       { ok: false, error: "Something went wrong. Please try again shortly." },
       { status: 500 },
     );
   }
 
+  await recordLandingEvent("waitlist_success", source);
   return NextResponse.json({ ok: true, message: SUCCESS_MESSAGE });
 }

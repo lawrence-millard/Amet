@@ -192,3 +192,22 @@ export const waitlistEntries = pgTable("waitlist_entries", {
     .notNull()
     .defaultNow(),
 });
+
+// ─── Landing page funnel events ──────────────────────────────────────────────
+// Anonymous counters for the waitlist funnel (no PII): page views and form
+// engagement arrive from the browser, submits and successes are recorded
+// server-side by the waitlist route. Drop-off is the gap between consecutive
+// event counts.
+
+export const landingEvents = pgTable(
+  "landing_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    event: text("event").notNull(),
+    source: text("source").notNull().default("landing"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("landing_events_event_idx").on(t.event)],
+);

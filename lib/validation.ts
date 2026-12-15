@@ -38,6 +38,42 @@ export function parseName(raw: unknown): ParsedName {
   return { ok: true, name };
 }
 
+// Funnel events the landing page records. The fixed list keeps the
+// landing_events table to known names, so a typo'd or malicious event from a
+// client is dropped instead of polluting the funnel. Client-side beacons may
+// only report the observation events; submits, successes, and errors are
+// counted server-side by the waitlist route, which cannot be skipped.
+const CLIENT_EVENTS = [
+  "waitlist_view",
+  "waitlist_engage",
+  "waitlist_cta_click",
+] as const;
+
+const SERVER_EVENTS = [
+  "waitlist_submit",
+  "waitlist_success",
+  "waitlist_error",
+] as const;
+
+const LANDING_EVENTS = [...CLIENT_EVENTS, ...SERVER_EVENTS] as const;
+
+export type LandingEvent = (typeof LANDING_EVENTS)[number];
+
+export function normalizeClientEvent(raw: unknown): LandingEvent | null {
+  const event = normalizeEvent(raw);
+  return event && (CLIENT_EVENTS as readonly string[]).includes(event)
+    ? event
+    : null;
+}
+
+export function normalizeEvent(raw: unknown): LandingEvent | null {
+  if (typeof raw !== "string") return null;
+  const event = raw.trim().toLowerCase();
+  return (LANDING_EVENTS as readonly string[]).includes(event)
+    ? (event as LandingEvent)
+    : null;
+}
+
 export function normalizeSource(raw: unknown): string {
   if (typeof raw !== "string") return "landing";
   const source = raw.trim().toLowerCase();
