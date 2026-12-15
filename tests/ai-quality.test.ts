@@ -1,0 +1,267 @@
+// ─── Summary / action-item / Q&A quality tests — mocked model ────────────────
+//
+// Run: npx tsx --test tests/ai-quality.test.ts
+// No network and no credentials: OpenRouter responses are mocked at fetch().
+// The last test needs DATABASE_URL with migrations applied and is skipped
+// without it.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+process.env.OPENROUTER_API_KEY = "test-openrouter-key";
+process.env.OPENROUTER_MODEL = "test-model";
+process.env.FAKE_SERVICES = "true";
+
+import { OpenRouterAIService } from "../lib/services/ai.ts";
+import {
+  pricingReviewSegments,
+  pricingReviewTranscript,
+  roadmapSyncSegments,
+  roadmapSyncTranscript,
+} from "./fixtures/transcripts.ts";
+
+interface Captured {
+  body: {
+    model: string;
+    messages: Array<{ role: string; content: string }>;
+  };
+}
+
+function installModel(
+  output: unknown,
+  opts: { fence?: boolean } = {},
+): { captured: Captured[]; restore: () => void } {
+  const original = globalThis.fetch;
+  const captured: Captured[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    captured.push({ body: JSON.parse(String(init?.body)) });
+    const content = opts.fence
+      ? "```json\n" + JSON.stringify(output) + "\n```"
+      : JSON.stringify(output);
+    return Response.json({
+      choices: [{ message: { content } }],
+    });
+  }) as typeof fetch;
+  return {
+    captured,
+    restore: () => {
+      globalThis.fetch = original;
+    },
+  };
+}
+
+const service = new OpenRouterAIService();
+
+function askSegments() {
+  return pricingReviewSegments.map((s) => ({
+    id: s.id,
+    text: s.text,
+    speakerLabel: s.speakerLabel,
+    startTimeSeconds: s.startTimeSeconds,
+  }));
+}
+
+test("summarize: prompt forbids invented decisions and demands owner-traceable actions", async () => {
+  const mock = installModel({ headings: [], actionItems: [] });
+  try {
+    await service.summarize(pricingReviewTranscript);
+    const system = mock.captured[0].body.messages.find((m) => m.role === "system")!.content;
+
+    assert.match(system, /Never invent/i, "prompt must forbid invention");
+    assert.match(system, /No decisions were recorded in this meeting\./, "prompt must allow an empty Decisions section");
+    assert.match(system, /Never turn discussion.*into a decision|Never turn discussion, a suggestion/i, "prompt must bar converting discussion into decisions");
+    assert.match(system, /end in actions/i, "prompt must require Next Steps to end in actions");
+    assert.match(system, /Never guess an owner/i, "prompt must bar guessed owners");
+    const user = mock.captured[0].body.messages.find((m) => m.role === "user")!.content;
+    assert.ok(user.includes(pricingReviewTranscript), "transcript must be sent");
+  } finally {
+    mock.restore();
+  }
+});
+
+test("summarize: keeps owners named in the transcript, nulls guessed ones", async () => {
+  const mock = installModel({
+    headings: [
+      { heading: "Key Points", content: "Starter moves to $19." },
+      { heading: "Decisions", content: "Starter moves to $19; existing customers keep $12 for two cycles." },
+      { heading: "Next Steps", content: "Priya updates pricing by Friday." },
+    ],
+    actionItems: [
+      { description: "Update the billing config and pricing page by Friday", ownerHint: "Priya" },
+      { description: "Draft the customer email", ownerHint: "Ava" },
+      { description: "Prepare a board review", ownerHint: "Sandy" },
+      { description: "Ship the SSO bundle", ownerHint: null },
+    ],
+  });
+  try {
+    const result = await service.summarize(pricingReviewTranscript);
+    assert.equal(result.actionItems[0].ownerHint, "Priya", "owner named in transcript is kept");
+    assert.equal(result.actionItems[1].ownerHint, "Ava", "owner named in transcript is kept");
+    assert.equal(result.actionItems[2].ownerHint, null, "owner not in transcript is nulled");
+    assert.equal(result.actionItems[3].ownerHint, null);
+    assert.match(result.rawText, /## Decisions/);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("summarize: strips code fences around the JSON payload", async () => {
+  const mock = installModel(
+    { headings: [{ heading: "Key Points", content: "x" }], actionItems: [] },
+    { fence: true },
+  );
+  try {
+    const result = await service.summarize(pricingReviewTranscript);
+    assert.equal(result.headings[0].content, "x");
+  } finally {
+    mock.restore();
+  }
+});
+
+test("ask: keeps verbatim citations, drops invented or misattributed snippets", async () => {
+  const real = pricingReviewSegments[9]; // "Priya, can you own the price change? ..."
+  const mock = installModel({
+    answer: "Priya owns the price change, due Friday.",
+    answered: true,
+    citations: [
+      // Same quote with different quote marks / spacing — must still match.
+      { segmentId: real.id, textSnippet: "can you own the price change? Update the billing config and the pricing page copy by Friday" },
+      // Fabricated snippet attributed to a real segment — must be dropped.
+      { segmentId: pricingReviewSegments[0].id, textSnippet: "The board approved the new pricing" },
+      // Real quote attributed to the wrong segment — must be dropped.
+      { segmentId: pricingReviewSegments[1].id, textSnippet: "Yes, I'll update the billing config and the pricing page copy by Friday." },
+    ],
+  });
+  try {
+    const result = await service.ask(
+      pricingReviewTranscript,
+      askSegments(),
+      "Who owns the price change?",
+    );
+    assert.equal(result.answered, true, "one verifiable citation keeps the answer standing");
+    assert.equal(result.citations.length, 1);
+    assert.equal(result.citations[0].segmentId, real.id);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("ask: an 'answered' response with no verifiable citation fails closed", async () => {
+  const mock = installModel({
+    answer: "The board approved a $5M budget for the pricing change.",
+    answered: true,
+    citations: [
+      { segmentId: pricingReviewSegments[0].id, textSnippet: "The board approved the budget" },
+    ],
+  });
+  try {
+    const result = await service.ask(
+      pricingReviewTranscript,
+      askSegments(),
+      "What budget was approved?",
+    );
+    assert.equal(result.answered, false, "unverifiable answer must not be presented as answered");
+    assert.equal(result.citations.length, 0);
+    assert.match(result.answer, /does not contain an answer/i, "must say plainly the transcript lacks the answer");
+  } finally {
+    mock.restore();
+  }
+});
+
+test("ask: an explicit not-found answer carries no citations", async () => {
+  const mock = installModel({
+    answer: "The transcript does not contain the answer.",
+    answered: false,
+    citations: [{ segmentId: pricingReviewSegments[2].id, textSnippet: "churn modelling says we stay under 3 percent" }],
+  });
+  try {
+    const result = await service.ask(
+      roadmapSyncTranscript,
+      roadmapSyncSegments.map((s) => ({
+        id: s.id,
+        text: s.text,
+        speakerLabel: s.speakerLabel,
+        startTimeSeconds: s.startTimeSeconds,
+      })),
+      "What budget was approved?",
+    );
+    assert.equal(result.answered, false);
+    assert.equal(result.citations.length, 0);
+    assert.equal(result.answer, "The transcript does not contain the answer.");
+  } finally {
+    mock.restore();
+  }
+});
+
+// ─── Pipeline: regenerating a summary must not duplicate action items ────────
+
+const connectionString = process.env.DATABASE_URL;
+const skipDb = !connectionString;
+
+test("pipeline: a repeated summary job replaces action items instead of duplicating", { skip: skipDb }, async () => {
+  const { drizzle } = await import("drizzle-orm/postgres-js");
+  const postgres = (await import("postgres")).default;
+  const schema = await import("../db/schema.ts");
+  const { eq, asc } = await import("drizzle-orm");
+  const { enableFakeServices } = await import("../lib/services/index.ts");
+  const { processNextJob } = await import("../lib/services/pipeline.ts");
+
+  enableFakeServices();
+  const client = postgres(connectionString!, { max: 5, idle_timeout: 5 });
+  const db = drizzle(client, { schema });
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ clerkId: `clerk-aiq-${Date.now()}`, name: "AI Quality Test" })
+    .returning();
+
+  const mId = crypto.randomUUID();
+  await db.insert(schema.meetings).values({
+    id: mId,
+    userId: user.id,
+    title: "AI quality duplicate test",
+    sourceType: "paste",
+    pastedTranscript: "Speaker A: We should ship.",
+    language: "en",
+    status: "processing",
+  });
+  await db.insert(schema.transcriptSegments).values({
+    meetingId: mId,
+    segmentIndex: 0,
+    speakerLabel: null,
+    startTimeSeconds: 0,
+    endTimeSeconds: 0,
+    text: "Speaker A: We should ship.",
+  });
+
+  const runSummary = async () => {
+    await db.insert(schema.processingJobs).values({
+      meetingId: mId,
+      jobType: "summary",
+      status: "pending",
+    });
+    const result = await processNextJob(mId);
+    assert.equal(result?.status, "completed");
+  };
+
+  await runSummary();
+  await runSummary(); // retry / regeneration
+
+  const actions = await db
+    .select()
+    .from(schema.actionItems)
+    .where(eq(schema.actionItems.meetingId, mId))
+    .orderBy(asc(schema.actionItems.createdAt));
+  assert.ok(
+    actions.length > 0 && actions.length === new Set(actions.map((a) => a.description)).size,
+    `action items must not be duplicated on regeneration (got ${actions.length})`,
+  );
+
+  await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, mId));
+  await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, mId));
+  await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, mId));
+  await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, mId));
+  await db.delete(schema.meetings).where(eq(schema.meetings.id, mId));
+  await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  await client.end();
+});

@@ -17,6 +17,50 @@ const FALLBACK_MODELS = [
 
 const DEFAULT_HEADINGS = ["Key Points", "Decisions", "Next Steps"];
 
+/** Plain answer used when an "answered" response cannot be backed by any
+ * verifiable citation — fail closed rather than risk an invented answer. */
+const NOT_FOUND_ANSWER =
+  "The transcript does not contain an answer to this question.";
+
+/** Lowercase, strip punctuation/curly quotes, collapse whitespace so a quoted
+ * snippet can be matched against segment text despite light reformatting. */
+function normalizeForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[^a-z0-9'"\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Check a citation snippet is actually (approximately) a quote of the segment
+ * it cites. Accepts a normalized substring, or ≥80% of the snippet's words
+ * appearing in the segment, which still rejects invented passages while
+ * tolerating mid-sentence trims.
+ */
+function quoteAppearsInSegment(snippet: string, segmentText: string): boolean {
+  const normSnippet = normalizeForMatch(snippet);
+  const normSegment = normalizeForMatch(segmentText);
+  if (!normSnippet) return false;
+  if (normSegment.includes(normSnippet)) return true;
+  const words = normSnippet.split(" ").filter(Boolean);
+  if (words.length === 0) return false;
+  const matches = words.filter((w) => normSegment.includes(w)).length;
+  return matches / words.length >= 0.8;
+}
+
+/** An owner hint is kept only when every meaningful word of it appears in the
+ * transcript — a named speaker or attendee, not a guessed attribution. */
+function ownerIsTraceable(ownerHint: string, normTranscript: string): boolean {
+  const words = normalizeForMatch(ownerHint)
+    .split(" ")
+    .filter((w) => w.length > 1);
+  if (words.length === 0) return false;
+  return words.every((w) => normTranscript.includes(w));
+}
+
 interface AIOutput {
   headings: SummaryHeadings[];
   actionItems: ActionItem[];
@@ -36,14 +80,24 @@ export class OpenRouterAIService implements AIService {
     const headings = customHeadings?.length ? customHeadings : DEFAULT_HEADINGS;
     const headingList = headings.join(", ");
 
-    const system = `You are a meeting assistant. Given a transcript, produce a structured summary.
+    const system = `You are a meticulous meeting assistant. Given a meeting transcript, produce a structured summary.
+
+Ground every statement in the transcript. Never invent facts, names, numbers, or decisions.
+
+Produce one object per heading, in this order: ${headingList}.
+
+- "Key Points": the most important things actually said — facts, updates, concerns, numbers as stated.
+- "Decisions": only decisions the meeting explicitly made (phrasing like "we decided", "let's go with", "we agreed", a clear final call). Never turn discussion, a suggestion, or an open question into a decision. If the transcript records no explicit decision, use exactly: "No decisions were recorded in this meeting."
+- "Next Steps": the summary must end in actions. List each commitment made in the transcript as a short, concrete, actionable statement (for example "Priya to update the pricing page by Friday"), naming who does it when the transcript makes that clear. If the transcript contains no commitments, use exactly: "No next steps were captured."
+
+Action items: extract only actions someone committed to or was asked to do in the transcript, one entry per distinct action, phrased as a concrete task. "ownerHint" is the name of the owner when the transcript makes it clear who owns the action; otherwise null. Never guess an owner.
 
 Respond with ONLY valid JSON (no markdown, no code fences, no other text). The JSON object must have exactly two keys:
 
-1. "headings": an array of objects, each with "heading" (string) and "content" (string). One for each: ${headingList}.
+1. "headings": an array of objects, each with "heading" (string) and "content" (string).
 2. "actionItems": an array of objects, each with "description" (string) and "ownerHint" (string | null).
 
-Keep each heading's content to 1-3 short sentences. Extract only concrete action items. If no owner is mentioned, ownerHint must be null.`;
+Keep each heading's content to 1-4 short sentences. When a fallback phrase is specified above ("No decisions were recorded in this meeting." / "No next steps were captured."), use it verbatim instead of writing content.`;
 
     const userMessage = `Meeting transcript:\n\n${transcript}`;
 
@@ -53,6 +107,15 @@ Keep each heading's content to 1-3 short sentences. Extract only concrete action
     for (const model of FALLBACK_MODELS) {
       try {
         const result = await tryModel(model, system, userMessage);
+        // Drop owner hints that cannot be traced back to the transcript
+        const normTranscript = normalizeForMatch(transcript);
+        result.actionItems = result.actionItems.map((a) => ({
+          ...a,
+          ownerHint:
+            a.ownerHint && ownerIsTraceable(a.ownerHint, normTranscript)
+              ? a.ownerHint
+              : null,
+        }));
         return result;
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
@@ -82,19 +145,25 @@ Keep each heading's content to 1-3 short sentences. Extract only concrete action
       text: s.text,
     }));
 
-    const system = `You are a meeting assistant. Answer the user's question using ONLY information found in the provided transcript segments. 
+    const system = `You are a meticulous meeting assistant. Answer the user's question using ONLY the provided transcript segments.
 
-If the transcript does not contain enough information to answer the question, set "answered" to false and provide a brief explanation in "answer".
+If the transcript contains the answer:
+- set "answered" to true,
+- write "answer" grounded in the transcript, without adding anything the transcript does not say,
+- cite the segments that support it. Each citation's "textSnippet" must be a verbatim excerpt of that segment's "text" (at most 120 characters) — never paraphrase a quote and never invent one.
 
-If you can answer, cite the specific segment IDs that support your answer. Each citation must include the segmentId and a short text snippet (at most 120 characters) from that segment.
+If the transcript does not contain the answer, or not enough of it to answer confidently:
+- set "answered" to false,
+- leave "citations" empty,
+- make "answer" one plain sentence saying the transcript does not contain the answer.
+
+Never guess, and never fill gaps with assumptions.
 
 Respond with ONLY valid JSON (no markdown, no code fences, no other text). The JSON object must have exactly three keys:
 
-1. "answer" (string): your answer, grounded in the transcript.
+1. "answer" (string): your grounded answer, or the plain not-found sentence.
 2. "citations" (array of { segmentId: string, textSnippet: string }): the segments that support your answer.
-3. "answered" (boolean): true if the transcript contains the answer, false otherwise.
-
-Never invent facts. If the answer is not in the transcript, say so.`;
+3. "answered" (boolean): true only if the transcript contains the answer.`;
 
     const userMessage = `Question: ${question}\n\nTranscript segments:\n${JSON.stringify(segmentsJson, null, 2)}`;
 
@@ -103,10 +172,7 @@ Never invent facts. If the answer is not in the transcript, say so.`;
     for (const model of FALLBACK_MODELS) {
       try {
         const result = await tryAskModel(model, system, userMessage);
-        // Validate citations reference real segment IDs
-        const validIds = new Set(segments.map((s) => s.id));
-        result.citations = result.citations.filter((c) => validIds.has(c.segmentId));
-        return result;
+        return validateAskResult(result, segments);
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
         if (
@@ -120,6 +186,44 @@ Never invent facts. If the answer is not in the transcript, say so.`;
 
     throw lastError ?? new Error("All OpenRouter models failed");
   }
+}
+
+/**
+ * Enforce the Q&A quality bar on a model response:
+ * - citations must reference real segments with a snippet that is actually a
+ *   quote of that segment's text (drops invented or misattributed quotes);
+ * - an "answered" response with no surviving citation fails closed to the
+ *   plain not-found answer, so nothing is presented as fact without support;
+ * - an unanswered response carries no citations.
+ */
+function validateAskResult(
+  result: AskOutput,
+  segments: Array<{ id: string; text: string }>,
+): AskOutput {
+  const textById = new Map(segments.map((s) => [s.id, s.text]));
+
+  const citations = result.citations.filter((c) => {
+    const segmentText = textById.get(c.segmentId);
+    return (
+      segmentText !== undefined &&
+      quoteAppearsInSegment(c.textSnippet, segmentText)
+    );
+  });
+
+  if (!result.answered) {
+    return { ...result, citations: [] };
+  }
+
+  if (citations.length === 0) {
+    return {
+      ...result,
+      answer: NOT_FOUND_ANSWER,
+      citations: [],
+      answered: false,
+    };
+  }
+
+  return { ...result, citations };
 }
 
 async function tryAskModel(
