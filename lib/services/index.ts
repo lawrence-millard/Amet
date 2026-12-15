@@ -15,35 +15,40 @@ let _storage: StorageService | null = null;
 let _transcription: TranscriptionService | null = null;
 let _ai: AIService | null = null;
 
-/** Use fake services when FAKE_SERVICES=true or credentials are missing. */
+/** Use fake services only when FAKE_SERVICES=true is explicitly set. */
 function shouldUseFakes(): boolean {
-  if (process.env.FAKE_SERVICES === "true") return true;
-  // If R2 credentials are missing, use fakes for storage
-  if (!process.env.R2_ACCOUNT_ID || !process.env.R2_ACCESS_KEY_ID) return true;
-  // If OpenRouter key is missing, use fakes for AI
-  if (!process.env.OPENROUTER_API_KEY) return true;
-  return false;
+  return process.env.FAKE_SERVICES === "true";
 }
 
 export function storage(): StorageService {
   if (!_storage) {
-    _storage = shouldUseFakes() ? new FakeStorageService() : new R2StorageService();
+    if (shouldUseFakes()) {
+      _storage = new FakeStorageService();
+    } else {
+      _storage = new R2StorageService(); // throws if R2 creds missing
+    }
   }
   return _storage;
 }
 
 export function transcription(): TranscriptionService {
   if (!_transcription) {
-    _transcription = shouldUseFakes()
-      ? new FakeTranscriptionService()
-      : new WhisperTranscriptionService();
+    if (shouldUseFakes()) {
+      _transcription = new FakeTranscriptionService();
+    } else {
+      _transcription = new WhisperTranscriptionService(); // no creds needed
+    }
   }
   return _transcription;
 }
 
 export function ai(): AIService {
   if (!_ai) {
-    _ai = shouldUseFakes() ? new FakeAIService() : new OpenRouterAIService();
+    if (shouldUseFakes()) {
+      _ai = new FakeAIService();
+    } else {
+      _ai = new OpenRouterAIService(); // throws if key missing
+    }
   }
   return _ai;
 }

@@ -2,8 +2,11 @@
 
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { transcription, ai } from "./index";
+import { storage, transcription, ai } from "./index";
 import type { TranscriptSegment } from "./types";
+import { join } from "node:path";
+import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 
 export interface JobStatus {
   jobType: string;
@@ -119,6 +122,47 @@ export async function processNextJob(
   }
 }
 
+/** Download audio from storage to a local temp file for Whisper. */
+async function downloadAudioForTranscription(key: string): Promise<string> {
+  // If using fake services, the transcription service is fake too —
+  // it doesn't need actual audio. Return a placeholder.
+  if (process.env.FAKE_SERVICES === "true") {
+    return key; // Fake service ignores the path
+  }
+
+  // For local S3 (R2_ENDPOINT set), the file is already on disk.
+  const bucket = process.env.R2_BUCKET ?? "amet-local";
+  const localPath = join(process.cwd(), ".local-s3", bucket, key);
+
+  // If the file exists locally, use it directly.
+  const { access, constants } = await import("node:fs/promises");
+  try {
+    await access(localPath, constants.R_OK);
+    return localPath;
+  } catch {
+    // Not local — download from S3 via pre-signed URL
+  }
+
+  // Download via pre-signed URL
+  const url = await storage().presignedDownloadUrl(key);
+  if (url === key) {
+    // presignedDownloadUrl returned the key unchanged — the file should
+    // be local. This shouldn't happen if the local path wasn't found,
+    // but if it does, treat it as the path.
+    return localPath;
+  }
+
+  // Fetch the audio data
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to download audio: ${res.status}`);
+
+  const buf = Buffer.from(await res.arrayBuffer());
+  const tmpPath = join(tmpdir(), `amet-audio-${Date.now()}.wav`);
+  await writeFile(tmpPath, buf);
+
+  return tmpPath;
+}
+
 async function processTranscription(meetingId: string, _jobId: string) {
   void _jobId; // unused but kept for consistent handler signature
   const meeting = await db.query.meetings.findFirst({
@@ -127,25 +171,9 @@ async function processTranscription(meetingId: string, _jobId: string) {
 
   if (!meeting) throw new Error(`Meeting ${meetingId} not found`);
 
-  // For pasted transcripts, skip transcription
+  // For pasted transcripts, skip transcription (segments already materialized
+  // by the API route). AI jobs read from transcript_segments directly.
   if (meeting.sourceType === "paste" && meeting.pastedTranscript) {
-    // Create a single segment from the pasted transcript
-    const segment: TranscriptSegment = {
-      speakerLabel: null,
-      startTimeSeconds: 0,
-      endTimeSeconds: 0,
-      text: meeting.pastedTranscript,
-    };
-
-    await db.insert(schema.transcriptSegments).values({
-      meetingId,
-      segmentIndex: 0,
-      speakerLabel: segment.speakerLabel,
-      startTimeSeconds: segment.startTimeSeconds,
-      endTimeSeconds: segment.endTimeSeconds,
-      text: segment.text,
-    });
-
     await db
       .update(schema.meetings)
       .set({ audioDurationSeconds: 0, updatedAt: new Date() })
@@ -153,9 +181,13 @@ async function processTranscription(meetingId: string, _jobId: string) {
     return;
   }
 
-  // Submit to transcription service
+  // Submit to transcription service with a local file path.
+  // Download audio from storage to a temp file first.
+  const audioKey = meeting.audioR2Key ?? "";
+  const localPath = await downloadAudioForTranscription(audioKey);
+
   const externalId = await transcription().submit(
-    meeting.audioR2Key ?? "",
+    localPath,
     meeting.language ?? "en",
   );
 
