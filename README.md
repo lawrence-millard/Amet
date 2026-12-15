@@ -37,10 +37,16 @@ Then set `DATABASE_URL=postgresql://amet:localdev@127.0.0.1:5432/amet`.
 
 `POST /api/waitlist` — public, rate-limited to 5 requests per minute per IP.
 
-Client `X-Forwarded-For` values are ignored unless `TRUST_PROXY_HEADERS=true`
-is set, which must only be done behind a proxy or platform that overwrites
-that header with the real client address (e.g. Vercel). Without the flag, all
-directly-connected traffic shares a single rate-limit bucket.
+The rate-limit key source depends on `TRUST_PROXY_HEADERS`:
+
+- `true` — per-client keys from `X-Forwarded-For` / `X-Real-IP`. Only set this
+  behind a proxy or platform that OVERWRITES `X-Forwarded-For` with the real
+  client address (e.g. Vercel).
+- unset/`false` — in development, client-sent forwarding headers are ignored
+  and all direct traffic shares one bucket; in production the endpoint fails
+  closed (503, with a one-time server-side setup error) until the flag is
+  configured, rather than trusting spoofable headers or letting one client
+  block a shared bucket for everyone.
 
 Body: `{ "email": string, "name"?: string, "source"?: string }`
 
@@ -57,11 +63,18 @@ nullable, `source`, `created_at`).
 
 ## Tests
 
-With the app running (`pnpm build && pnpm start`) and `DATABASE_URL` set:
+With the app running and `DATABASE_URL` set. Either `pnpm dev`, or a
+production server (`pnpm build && pnpm start`) with `TRUST_PROXY_HEADERS=true`
+in `.env.local`:
 
 ```sh
-pnpm test:waitlist
+pnpm test:waitlist   # integration (needs the running app) + unit tests
+pnpm test:unit       # unit tests only, no app or database needed
 ```
 
-Covers valid submission (including the stored row), invalid email rejection,
-duplicate indistinguishable from success, and per-IP rate limiting.
+Integration tests cover a valid submission (row verified in the DB), a blank
+optional name (the untouched browser field), invalid email and over-length
+name rejection, a duplicate indistinguishable from success, and rate
+limiting. Unit tests cover the rate-limit key resolution: spoofed
+`X-Forwarded-For` never changes the bucket, unconfigured production fails
+closed, and trusted mode derives per-client keys.

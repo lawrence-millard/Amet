@@ -91,20 +91,14 @@ test("duplicate email returns the same success response as a fresh signup", asyn
   }
 });
 
-test("requests are rate-limited per IP and spoofed forwarding headers do not help", async () => {
+test("requests are rate-limited per IP", async () => {
   // This file has made exactly 5 requests so far; the 6th within the
-  // one-minute window is blocked (limit is 5 per IP per minute).
+  // one-minute window is blocked (limit is 5 per IP per minute). Spoofed
+  // forwarding headers are covered by the unit tests in
+  // tests/client-key.test.mjs.
   const blocked = await submit({ email: `test-${stamp}-d@example.com` });
   assert.equal(blocked.response.status, 429);
   assert.equal(blocked.json.ok, false);
-
-  // A client-sent X-Forwarded-For must not mint a fresh bucket.
-  const spoofed = await submit(
-    { email: `test-${stamp}-e@example.com` },
-    { "X-Forwarded-For": `10.1.2.3, 198.51.100.${(stamp % 200) + 1}` },
-  );
-  assert.equal(spoofed.response.status, 429);
-  assert.equal(spoofed.json.ok, false);
 });
 
 test.after(async () => {
