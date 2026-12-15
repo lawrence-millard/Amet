@@ -57,8 +57,12 @@ export class WhisperTranscriptionService implements TranscriptionService {
 }
 
 function resolveAudioPath(key: string): string {
-  // The key looks like "users/{userId}/meetings/{meetingId}/audio.wav"
-  // For local S3, files are stored under .local-s3/{bucket}/{key}
+  // If the key is already an absolute path (from downloadAudioForTranscription),
+  // use it directly.
+  if (key.startsWith("/") || key.startsWith(".")) {
+    return key;
+  }
+  // For local S3, the file is stored under .local-s3/{bucket}/{key}
   const bucket = process.env.R2_BUCKET ?? "amet-local";
   return join(process.cwd(), ".local-s3", bucket, key);
 }
