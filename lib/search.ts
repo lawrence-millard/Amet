@@ -7,8 +7,8 @@
 // index on transcript_segments.text. Queries shorter than three characters
 // fall back to ILIKE, where tsquery matching is unreliable.
 
-import { sql, eq, and, isNull } from "drizzle-orm";
-import { db, schema } from "@/db";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
 
 export interface PassageHit {
   meetingId: string;
@@ -114,71 +114,59 @@ async function ftsSearch(dbId: string, q: string): Promise<PassageHit[]> {
 async function ilikeSearch(dbId: string, q: string): Promise<PassageHit[]> {
   const pattern = `%${q.replace(/%/g, "\\%").replace(/_/g, "\\_")}%`;
 
-  const segmentRows = await db
-    .select({
-      meetingId: schema.meetings.id,
-      meetingTitle: schema.meetings.title,
-      meetingStatus: schema.meetings.status,
-      meetingCreatedAt: schema.meetings.createdAt,
-      segmentId: schema.transcriptSegments.id,
-      matchTime: schema.transcriptSegments.startTimeSeconds,
-      speakerLabel: schema.transcriptSegments.speakerLabel,
-      text: schema.transcriptSegments.text,
-    })
-    .from(schema.transcriptSegments)
-    .innerJoin(schema.meetings, eq(schema.transcriptSegments.meetingId, schema.meetings.id))
-    .where(
-      and(
-        eq(schema.meetings.userId, dbId),
-        isNull(schema.meetings.deletedAt),
-        sql`${schema.transcriptSegments.text} ILIKE ${pattern}`,
-      ),
-    )
-    .limit(MAX_HITS);
+  const segmentRows = await db.execute(sql`
+    SELECT * FROM (
+      SELECT
+        m.id AS meeting_id,
+        m.title AS meeting_title,
+        m.status AS meeting_status,
+        m.created_at AS meeting_created_at,
+        seg.id AS segment_id,
+        seg.start_time_seconds AS match_time,
+        seg.speaker_label AS speaker_label,
+        seg.text AS snippet,
+        row_number() OVER (PARTITION BY m.id ORDER BY seg.start_time_seconds) AS per_meeting
+      FROM transcript_segments seg
+      JOIN meetings m ON m.id = seg.meeting_id
+      WHERE m.user_id = ${dbId}::uuid
+        AND m.deleted_at IS NULL
+        AND seg.text ILIKE ${pattern}
+    ) hits
+    WHERE hits.per_meeting <= ${MAX_HITS_PER_MEETING}
+    LIMIT ${MAX_HITS}
+  `);
 
-  const summaryRows = await db
-    .select({
-      meetingId: schema.meetings.id,
-      meetingTitle: schema.meetings.title,
-      meetingStatus: schema.meetings.status,
-      meetingCreatedAt: schema.meetings.createdAt,
-      rawText: schema.summaries.rawText,
-    })
-    .from(schema.summaries)
-    .innerJoin(schema.meetings, eq(schema.summaries.meetingId, schema.meetings.id))
-    .where(
-      and(
-        eq(schema.meetings.userId, dbId),
-        isNull(schema.meetings.deletedAt),
-        sql`${schema.summaries.rawText} ILIKE ${pattern}`,
-      ),
-    )
-    .limit(MAX_HITS);
+  const summaryRows = await db.execute(sql`
+    SELECT * FROM (
+      SELECT
+        m.id AS meeting_id,
+        m.title AS meeting_title,
+        m.status AS meeting_status,
+        m.created_at AS meeting_created_at,
+        NULL::uuid AS segment_id,
+        NULL::real AS match_time,
+        NULL::text AS speaker_label,
+        left(s.raw_text, 300) AS snippet,
+        row_number() OVER (PARTITION BY m.id) AS per_meeting
+      FROM summaries s
+      JOIN meetings m ON m.id = s.meeting_id
+      WHERE m.user_id = ${dbId}::uuid
+        AND m.deleted_at IS NULL
+        AND s.raw_text ILIKE ${pattern}
+    ) hits
+    WHERE hits.per_meeting <= ${MAX_HITS_PER_MEETING}
+    LIMIT ${MAX_HITS}
+  `);
 
-  const hits: PassageHit[] = segmentRows.map((r) => ({
-    meetingId: r.meetingId,
-    meetingTitle: r.meetingTitle,
-    meetingStatus: r.meetingStatus,
-    meetingCreatedAt: r.meetingCreatedAt.toISOString(),
-    segmentId: r.segmentId,
-    matchTime: r.matchTime,
-    speakerLabel: r.speakerLabel,
-    snippet: r.text,
-  }));
+  const hits: PassageHit[] = segmentRows.map(toHit);
 
-  const withSegment = new Set(hits.map((h) => h.meetingId));
+  const meetingsWithTranscriptHits = new Set(
+    segmentRows.map((r) => String(r.meeting_id)),
+  );
   for (const r of summaryRows) {
-    if (withSegment.has(r.meetingId)) continue;
-    hits.push({
-      meetingId: r.meetingId,
-      meetingTitle: r.meetingTitle,
-      meetingStatus: r.meetingStatus,
-      meetingCreatedAt: r.meetingCreatedAt.toISOString(),
-      segmentId: null,
-      matchTime: null,
-      speakerLabel: null,
-      snippet: (r.rawText ?? "").slice(0, 300),
-    });
+    if (!meetingsWithTranscriptHits.has(String(r.meeting_id))) {
+      hits.push(toHit(r));
+    }
   }
 
   return hits;

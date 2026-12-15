@@ -202,26 +202,42 @@ export default function MeetingDetailPage() {
     }
   };
 
-  const jumpToSegment = useCallback((segmentId: string) => {
-    setTab("transcript");
-    // The transcript panel renders after the tab switch; retry briefly so a
-    // long transcript still lands on the segment.
-    const scroll = (attempt: number) => {
-      const el = document.getElementById(`seg-${segmentId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        setHighlightedSegment(segmentId);
-        if (highlightTimer.current) clearTimeout(highlightTimer.current);
-        highlightTimer.current = setTimeout(
-          () => setHighlightedSegment(null),
-          3000,
-        );
-      } else if (attempt < 10) {
-        setTimeout(() => scroll(attempt + 1), 50);
-      }
-    };
-    setTimeout(() => scroll(0), 50);
+  // The transcript panel only mounts for completed or failed meetings, so a
+  // deep link into a still-processing meeting is kept here until polling
+  // renders the panel and the jump can land.
+  const [pendingSegment, setPendingSegment] = useState<string | null>(null);
+  const highlightedRef = useRef<string | null>(null);
+
+  const tryJump = useCallback((segmentId: string): boolean => {
+    const el = document.getElementById(`seg-${segmentId}`);
+    if (!el) return false;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (highlightedRef.current !== segmentId) {
+      setHighlightedSegment(segmentId);
+      highlightedRef.current = segmentId;
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+      highlightTimer.current = setTimeout(() => {
+        setHighlightedSegment(null);
+        highlightedRef.current = null;
+      }, 3000);
+    }
+    return true;
   }, []);
+
+  const jumpToSegment = useCallback(
+    (segmentId: string) => {
+      setTab("transcript");
+      setPendingSegment(segmentId);
+    },
+    [],
+  );
+
+  // Consumes the pending jump once the transcript panel is on screen; polling
+  // updates re-run this until the panel mounts for a processing meeting.
+  useEffect(() => {
+    if (!pendingSegment) return;
+    if (tryJump(pendingSegment)) setPendingSegment(null);
+  }, [pendingSegment, data, tryJump]);
 
   // Deep link from search results: /app/meetings/:id?segment=:segmentId
   useEffect(() => {

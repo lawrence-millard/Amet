@@ -198,6 +198,27 @@ test("search: summary matches are returned for meetings with no transcript hit",
   await cleanup([m], [user.id]);
 });
 
+test("search: caps short-query passages per meeting so one meeting can't fill the list", async () => {
+  const user = await createUser(`clerk-shortcap-${Date.now()}`);
+  const manyHits: SeedSegment[] = [];
+  for (let i = 0; i < 9; i++) {
+    manyHits.push({
+      text: `Note ${i}: the Q3 numbers keep moving.`,
+      startTimeSeconds: i * 30,
+    });
+  }
+  const m = await createMeetingWithTranscript(user.id, "Q3 Chatty", manyHits);
+
+  const results = await searchPassages(user.id, "Q3");
+  const fromMeeting = results.filter((r) => r.meetingId === m);
+  assert.ok(
+    fromMeeting.length > 0 && fromMeeting.length <= 5,
+    `Expected 1-5 passages for a short query, got ${fromMeeting.length}`,
+  );
+
+  await cleanup([m], [user.id]);
+});
+
 test("search: FTS index exists on transcript_segments", async () => {
   const indexResult = await pg`
     SELECT indexname FROM pg_indexes
