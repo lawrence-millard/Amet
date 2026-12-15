@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { baseOpenGraph } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy & data retention",
   description:
     "What Amet stores, where it lives, who processes it, and what happens when you delete a meeting or your account.",
+  alternates: { canonical: "/privacy" },
+  openGraph: { ...baseOpenGraph, url: "/privacy" },
 };
 
 function Section({

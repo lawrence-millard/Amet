@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { baseOpenGraph } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms",
   description: "Amet terms of service — placeholder, pending legal review.",
+  alternates: { canonical: "/terms" },
+  openGraph: { ...baseOpenGraph, url: "/terms" },
 };
 
 export default function TermsPage() {
