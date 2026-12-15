@@ -37,6 +37,11 @@ Then set `DATABASE_URL=postgresql://amet:localdev@127.0.0.1:5432/amet`.
 
 `POST /api/waitlist` — public, rate-limited to 5 requests per minute per IP.
 
+Client `X-Forwarded-For` values are ignored unless `TRUST_PROXY_HEADERS=true`
+is set, which must only be done behind a proxy or platform that overwrites
+that header with the real client address (e.g. Vercel). Without the flag, all
+directly-connected traffic shares a single rate-limit bucket.
+
 Body: `{ "email": string, "name"?: string, "source"?: string }`
 
 Responses:

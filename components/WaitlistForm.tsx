@@ -25,7 +25,10 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: data.get("email"),
-          name: data.get("name"),
+          ...(typeof data.get("name") === "string" &&
+          (data.get("name") as string).trim().length > 0
+            ? { name: data.get("name") }
+            : {}),
           source,
         }),
       });

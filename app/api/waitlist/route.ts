@@ -5,10 +5,9 @@ import { waitlistEntries } from "@/db/schema";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   MAX_EMAIL_LENGTH,
-  MAX_NAME_LENGTH,
   normalizeEmail,
-  normalizeName,
   normalizeSource,
+  parseName,
 } from "@/lib/validation";
 
 const RATE_LIMIT = 5;
@@ -17,13 +16,22 @@ const RATE_WINDOW_MS = 60_000;
 const SUCCESS_MESSAGE =
   "You're on the list. We'll email you when the first release is ready.";
 
+// Forwarding headers are only trusted when the server runs behind a proxy
+// that overwrites them with the real client address (e.g. the hosting
+// platform). Otherwise a client-sent X-Forwarded-For would mint a fresh
+// rate-limit bucket on every request.
+const TRUST_PROXY_HEADERS = process.env.TRUST_PROXY_HEADERS === "true";
+
 function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+  if (TRUST_PROXY_HEADERS) {
+    const forwarded = request.headers.get("x-forwarded-for");
+    if (forwarded) {
+      const first = forwarded.split(",")[0]?.trim();
+      if (first) return first;
+    }
+    return request.headers.get("x-real-ip")?.trim() || "unknown";
   }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  return "shared";
 }
 
 // ORM layers wrap driver errors, so walk the cause chain looking for the
@@ -83,13 +91,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const name = normalizeName(payload.name);
-  if (name === null && payload.name !== undefined && payload.name !== null) {
+  const name = parseName(payload.name);
+  if (!name.ok) {
     return NextResponse.json(
-      {
-        ok: false,
-        error: `Name must be ${MAX_NAME_LENGTH} characters or fewer.`,
-      },
+      { ok: false, error: name.error },
       { status: 400 },
     );
   }
@@ -97,7 +102,11 @@ export async function POST(request: Request) {
   const source = normalizeSource(payload.source);
 
   try {
-    await db.insert(waitlistEntries).values({ email, name, source });
+    await db.insert(waitlistEntries).values({
+      email,
+      name: name.name,
+      source,
+    });
   } catch (error) {
     if (isDuplicateEmail(error)) {
       // Duplicate email: respond exactly like a fresh success so the
