@@ -1,9 +1,9 @@
 const STATUS_STYLES: Record<string, string> = {
-  awaiting_upload: "border-info/20 bg-info-soft text-info",
-  uploaded: "border-info/20 bg-info-soft text-info",
-  processing: "border-warn/25 bg-warn-soft text-warn",
-  completed: "border-positive/25 bg-positive-soft text-positive",
-  failed: "border-danger/20 bg-danger-soft text-danger",
+  awaiting_upload: "border-info/32 bg-info/8 text-info-foreground",
+  uploaded: "border-info/32 bg-info/8 text-info-foreground",
+  processing: "border-warning/32 bg-warning/10 text-warning-foreground",
+  completed: "border-success/32 bg-success/10 text-success-foreground",
+  failed: "border-destructive/32 bg-destructive/8 text-destructive-foreground",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -18,7 +18,7 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-meta font-medium ${
-        STATUS_STYLES[status] ?? "border-line bg-surface-2 text-ink-2"
+        STATUS_STYLES[status] ?? "border-border bg-muted text-muted-foreground"
       }`}
     >
       <span

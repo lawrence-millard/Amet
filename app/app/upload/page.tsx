@@ -38,7 +38,7 @@ interface UploadUrlResponse extends ApiErrorResponse {
 }
 
 const fieldClass =
-  "mt-2 h-10 w-full rounded-md border border-line-strong bg-surface px-3.5 text-ui text-ink transition-colors duration-150 ease-out-soft placeholder:text-ink-3 hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15";
+  "mt-2 h-10 w-full rounded-md border border-input bg-card px-3.5 text-ui text-foreground transition-colors duration-150 ease-out-soft placeholder:text-muted-foreground/72 hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24";
 
 export default function UploadPage() {
   const router = useRouter();
@@ -346,17 +346,17 @@ export default function UploadPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
-      <h1 className="text-h1 font-semibold tracking-tight text-ink">
+      <h1 className="text-h1 font-semibold tracking-tight text-foreground">
         New meeting
       </h1>
-      <p className="mt-2 text-ui leading-relaxed text-ink-2">
+      <p className="mt-2 text-ui leading-relaxed text-muted-foreground">
         Add a recording or paste a transcript. Processing starts as soon as you submit.
       </p>
 
       {exampleLoaded && mode === "paste" && (
-        <div className="mt-5 rounded-lg border border-accent/20 bg-accent-soft/50 px-4 py-3" role="status">
-          <p className="text-ui-sm font-semibold text-accent">Example transcript loaded</p>
-          <p className="mt-1 text-ui-sm leading-relaxed text-ink-2">
+        <div className="mt-5 rounded-lg border border-border bg-accent px-4 py-3" role="status">
+          <p className="text-ui-sm font-semibold text-foreground">Example transcript loaded</p>
+          <p className="mt-1 text-ui-sm leading-relaxed text-muted-foreground">
             This is editable sample input, not a pre-generated result. Choose Process transcript
             to create the summary and action items from these words.
           </p>
@@ -365,7 +365,7 @@ export default function UploadPage() {
 
       {/* Mode toggle */}
       <div
-        className="mt-6 inline-flex gap-1 rounded-lg border border-line bg-surface-2 p-1"
+        className="mt-6 inline-flex gap-1 rounded-lg border border-border bg-muted p-1"
         role="group"
         aria-label="Meeting source"
       >
@@ -374,8 +374,8 @@ export default function UploadPage() {
           aria-pressed={mode === "upload"}
           className={`h-8 rounded-md px-3 text-ui-sm font-medium transition-colors duration-150 ease-out-soft cursor-pointer ${
             mode === "upload"
-              ? "bg-surface text-ink shadow-card"
-              : "text-ink-2 hover:text-ink"
+              ? "bg-card text-foreground shadow-card"
+              : "text-muted-foreground hover:text-foreground"
           }`}
         >
           Upload audio
@@ -385,8 +385,8 @@ export default function UploadPage() {
           aria-pressed={mode === "paste"}
           className={`h-8 rounded-md px-3 text-ui-sm font-medium transition-colors duration-150 ease-out-soft cursor-pointer ${
             mode === "paste"
-              ? "bg-surface text-ink shadow-card"
-              : "text-ink-2 hover:text-ink"
+              ? "bg-card text-foreground shadow-card"
+              : "text-muted-foreground hover:text-foreground"
           }`}
         >
           Paste transcript
@@ -396,7 +396,7 @@ export default function UploadPage() {
       {/* Form */}
       <div className="mt-6 space-y-5">
         <div>
-          <label htmlFor="title" className="block text-ui-sm font-medium text-ink">
+          <label htmlFor="title" className="block text-ui-sm font-medium text-foreground">
             Title
           </label>
           <input
@@ -410,7 +410,7 @@ export default function UploadPage() {
         </div>
 
         <div>
-          <label htmlFor="language" className="block text-ui-sm font-medium text-ink">
+          <label htmlFor="language" className="block text-ui-sm font-medium text-foreground">
             Language
           </label>
           <div className="relative">
@@ -430,7 +430,7 @@ export default function UploadPage() {
               <option value="ja">Japanese</option>
             </select>
             <svg
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-3"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               width="12"
               height="12"
               viewBox="0 0 12 12"
@@ -451,9 +451,9 @@ export default function UploadPage() {
         {mode === "upload" ? (
           <div>
             {file ? (
-              <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 px-4 py-3">
+              <div className="flex items-center gap-3 rounded-lg border border-border bg-muted px-4 py-3">
                 <svg
-                  className="shrink-0 text-accent"
+                  className="shrink-0 text-foreground"
                   width="18"
                   height="18"
                   viewBox="0 0 24 24"
@@ -481,8 +481,8 @@ export default function UploadPage() {
                   />
                 </svg>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-ui font-medium text-ink">{file.name}</p>
-                  <p className="mt-0.5 text-meta text-ink-3 tabular-nums">
+                  <p className="truncate text-ui font-medium text-foreground">{file.name}</p>
+                  <p className="mt-0.5 text-meta text-muted-foreground tabular-nums">
                     {(file.size / (1024 * 1024)).toFixed(1)} MB
                   </p>
                 </div>
@@ -490,7 +490,7 @@ export default function UploadPage() {
                   type="button"
                   onClick={removeFile}
                   aria-label="Remove file"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 transition-colors duration-150 ease-out-soft hover:bg-surface hover:text-ink cursor-pointer"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-card hover:text-foreground cursor-pointer"
                 >
                   <svg
                     width="14"
@@ -516,15 +516,15 @@ export default function UploadPage() {
                 }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={handleDrop}
-                className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border px-6 py-14 text-center transition-colors duration-200 ease-out-soft focus-within:border-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${
+                className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border px-6 py-14 text-center transition-colors duration-200 ease-out-soft focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
                   dragging
-                    ? "border-accent bg-accent-soft"
-                    : "border-line-strong bg-surface hover:border-ink-3/50"
+                    ? "border-primary bg-accent"
+                    : "border-input bg-card hover:border-ring/60"
                 }`}
               >
                 <span
                   className={`flex h-11 w-11 items-center justify-center rounded-full ${
-                    dragging ? "bg-surface text-accent" : "bg-accent-soft text-accent"
+                    dragging ? "bg-card text-foreground" : "bg-accent text-foreground"
                   }`}
                 >
                   <svg
@@ -551,20 +551,20 @@ export default function UploadPage() {
                 </span>
                 <span
                   className={`mt-4 text-body font-medium ${
-                    dragging ? "text-accent-strong" : "text-ink"
+                    dragging ? "text-foreground" : "text-foreground"
                   }`}
                 >
                   {dragging ? "Drop to start the upload" : "Drop your recording here"}
                 </span>
                 {!dragging && (
                   <>
-                    <span className="mt-1 text-ui text-ink-2">or</span>
-                    <span className="mt-3 inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-4 text-ui font-medium text-ink transition-colors duration-150 ease-out-soft group-hover:bg-surface-2">
+                    <span className="mt-1 text-ui text-muted-foreground">or</span>
+                    <span className="mt-3 inline-flex h-9 items-center rounded-md border border-input bg-card px-4 text-ui font-medium text-foreground transition-colors duration-150 ease-out-soft group-hover:bg-muted">
                       Browse files
                     </span>
                   </>
                 )}
-                <span className="mt-4 text-meta text-ink-3">
+                <span className="mt-4 text-meta text-muted-foreground">
                   MP3, M4A, WAV, WebM, OGG or FLAC
                   {maxAudioMB !== null ? ` · up to ${maxAudioMB} MB` : ""}
                 </span>
@@ -581,7 +581,7 @@ export default function UploadPage() {
           </div>
         ) : (
           <div>
-            <label htmlFor="pasted-transcript" className="block text-ui-sm font-medium text-ink">
+            <label htmlFor="pasted-transcript" className="block text-ui-sm font-medium text-foreground">
               Transcript
             </label>
             <textarea
@@ -590,14 +590,14 @@ export default function UploadPage() {
               onChange={(e) => setPastedText(e.target.value)}
               placeholder="Paste your meeting transcript here…"
               rows={12}
-              className="mt-2 w-full resize-y rounded-md border border-line-strong bg-surface px-3.5 py-2.5 text-ui leading-relaxed text-ink transition-colors duration-150 ease-out-soft placeholder:text-ink-3 hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+              className="mt-2 w-full resize-y rounded-md border border-input bg-card px-3.5 py-2.5 text-ui leading-relaxed text-foreground transition-colors duration-150 ease-out-soft placeholder:text-muted-foreground/72 hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
             />
           </div>
         )}
 
         {error && (
           <div
-            className="flex items-start gap-3 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-ui-sm leading-relaxed text-danger"
+            className="flex items-start gap-3 rounded-lg border border-destructive/32 bg-destructive/8 px-4 py-3 text-ui-sm leading-relaxed text-destructive-foreground"
             role="alert"
           >
             <svg className="mt-1 shrink-0" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -615,12 +615,12 @@ export default function UploadPage() {
 
         {uploading && mode === "upload" && stage === "uploading" && (
           <div>
-            <div className="flex items-center justify-between text-ui-sm text-ink-2">
+            <div className="flex items-center justify-between text-ui-sm text-muted-foreground">
               <span>Uploading…</span>
               <span className="tabular-nums">{progress}%</span>
             </div>
             <div
-              className="mt-2 h-1 overflow-hidden rounded-full bg-line"
+              className="mt-2 h-1 overflow-hidden rounded-full bg-border"
               role="progressbar"
               aria-label="Upload progress"
               aria-valuemin={0}
@@ -628,7 +628,7 @@ export default function UploadPage() {
               aria-valuenow={progress}
             >
               <div
-                className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out-soft"
+                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out-soft"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -639,7 +639,7 @@ export default function UploadPage() {
           onClick={handleSubmit}
           disabled={uploading}
           aria-busy={uploading}
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-4 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-ui font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
         >
           {submittingSpinner(uploading)}
           {submitLabel}

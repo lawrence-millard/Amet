@@ -335,14 +335,14 @@ export default function MeetingDetailPage() {
               setError(null);
               void fetchData();
             }}
-            className="inline-flex h-10 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors hover:bg-danger-soft"
+            className="inline-flex h-10 items-center rounded-md border border-destructive/32 bg-card px-4 text-ui font-medium text-destructive-foreground transition-colors hover:bg-destructive/8"
           >
             Try again
           </button>
           <button
             type="button"
             onClick={() => router.push("/app")}
-            className="inline-flex h-10 items-center rounded-md px-4 text-ui font-medium text-ink-2 transition-colors hover:bg-surface hover:text-ink"
+            className="inline-flex h-10 items-center rounded-md px-4 text-ui font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           >
             All meetings
           </button>
@@ -370,7 +370,7 @@ export default function MeetingDetailPage() {
       <div className="mx-auto max-w-reading">
         <button
           onClick={() => router.push("/app")}
-          className="inline-flex items-center gap-1.5 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:text-ink cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:text-foreground cursor-pointer"
         >
           <svg
             width="12"
@@ -393,10 +393,10 @@ export default function MeetingDetailPage() {
         {/* Title and meta row */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
-            <h1 className="mt-3 break-words text-h1 font-semibold tracking-tight text-ink">
+            <h1 className="mt-3 break-words text-h1 font-semibold tracking-tight text-foreground">
               {meeting.title}
             </h1>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-ink-2">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-muted-foreground">
               <span>
                 {new Date(meeting.createdAt).toLocaleDateString("en-GB", {
                   day: "numeric",
@@ -406,13 +406,13 @@ export default function MeetingDetailPage() {
               </span>
               {meeting.audioDurationSeconds ? (
                 <>
-                  <span className="text-ink-3" aria-hidden="true">·</span>
+                  <span className="text-muted-foreground" aria-hidden="true">·</span>
                   <span className="tabular-nums">
                     {formatDuration(meeting.audioDurationSeconds)}
                   </span>
                 </>
               ) : null}
-              <span className="text-ink-3" aria-hidden="true">·</span>
+              <span className="text-muted-foreground" aria-hidden="true">·</span>
               <span>
                 {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
               </span>
@@ -424,7 +424,7 @@ export default function MeetingDetailPage() {
           <div className="flex w-full flex-wrap items-center gap-2 pt-1 sm:w-auto sm:shrink-0 sm:pt-3">
             {/* Export */}
             <details className="relative">
-              <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+              <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-input bg-card px-3 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden">
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M7 1.5v8M3.5 6 7 9.5 10.5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   <path d="M1.5 10.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -432,18 +432,18 @@ export default function MeetingDetailPage() {
                 Export
               </summary>
               <div className="absolute left-0 top-full z-10 min-w-40 pt-1 sm:left-auto sm:right-0">
-                <div className="rounded-lg border border-line bg-surface px-1 py-1 shadow-raised">
+                <div className="rounded-lg border border-border bg-card px-1 py-1 shadow-raised">
                   <button
                     type="button"
                     onClick={() => handleExport("md")}
-                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
                   >
                     Markdown (.md)
                   </button>
                   <button
                     type="button"
                     onClick={() => handleExport("pdf")}
-                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
                   >
                     PDF (.pdf)
                   </button>
@@ -456,7 +456,7 @@ export default function MeetingDetailPage() {
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:border-danger/30 hover:text-danger cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:border-destructive/32 hover:text-destructive-foreground cursor-pointer"
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M2.5 4h9M5.5 4V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1M3.5 4v7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -469,7 +469,7 @@ export default function MeetingDetailPage() {
                   type="button"
                   onClick={() => setConfirmDelete(false)}
                   disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md border border-line-strong bg-surface px-3 text-ui-sm font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -477,7 +477,7 @@ export default function MeetingDetailPage() {
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md bg-danger px-3 text-ui-sm font-medium text-danger-on transition-colors duration-150 ease-out-soft hover:bg-danger-strong cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-md bg-destructive px-3 text-ui-sm font-medium text-white transition-colors duration-150 ease-out-soft hover:bg-destructive/90 cursor-pointer disabled:opacity-50"
                 >
                   {deleting ? "Deleting…" : "Confirm"}
                 </button>
@@ -488,18 +488,18 @@ export default function MeetingDetailPage() {
 
         {/* Awaiting upload state — the audio never finished uploading */}
         {meeting.status === "awaiting_upload" && (
-          <div className="mt-7 rounded-lg border border-info/20 bg-info-soft px-5 py-4">
-            <p className="text-ui font-semibold text-info">
+          <div className="mt-7 rounded-lg border border-info/32 bg-info/8 px-5 py-4">
+            <p className="text-ui font-semibold text-info-foreground">
               Waiting for the audio upload
             </p>
-            <p className="mt-1 text-ui-sm leading-relaxed text-info">
+            <p className="mt-1 text-ui-sm leading-relaxed text-info-foreground">
               The audio upload did not finish, so processing has not started.
               Nothing is lost — start again from New meeting and pick the same
               recording, or delete this meeting if you no longer need it.
             </p>
             <button
               onClick={() => router.push("/app/upload")}
-              className="mt-4 inline-flex h-9 items-center rounded-md border border-info/30 bg-surface px-4 text-ui font-medium text-info transition-colors duration-150 ease-out-soft hover:bg-info-soft cursor-pointer"
+              className="mt-4 inline-flex h-9 items-center rounded-md border border-info/32 bg-card px-4 text-ui font-medium text-info-foreground transition-colors duration-150 ease-out-soft hover:bg-info/8 cursor-pointer"
             >
               Upload the recording again
             </button>
@@ -508,11 +508,11 @@ export default function MeetingDetailPage() {
 
         {/* Processing state */}
         {isProcessing && (
-          <div className="mt-7 rounded-lg border border-warn/25 bg-warn-soft px-5 py-4">
-            <p className="text-ui font-semibold text-warn">
+          <div className="mt-7 rounded-lg border border-warning/32 bg-warning/10 px-5 py-4">
+            <p className="text-ui font-semibold text-warning-foreground">
               Processing your meeting
             </p>
-            <p className="mt-1 text-ui-sm leading-relaxed text-warn">
+            <p className="mt-1 text-ui-sm leading-relaxed text-warning-foreground">
               This page updates automatically — you can leave it and come back.
             </p>
             <ol className="mt-4 space-y-2.5">
@@ -520,7 +520,7 @@ export default function MeetingDetailPage() {
                 <li
                   key={j.id}
                   className={`flex items-center gap-2.5 text-ui-sm ${
-                    j.status === "pending" ? "text-warn/70" : "text-warn"
+                    j.status === "pending" ? "text-warning-foreground/80" : "text-warning-foreground"
                   }`}
                 >
                   <JobStepIcon status={j.status} />
@@ -531,7 +531,7 @@ export default function MeetingDetailPage() {
                 </li>
               ))}
               {jobs.length === 0 && (
-                <li className="flex items-center gap-2.5 text-ui-sm text-warn">
+                <li className="flex items-center gap-2.5 text-ui-sm text-warning-foreground">
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full bg-current animate-pulse-soft"
                     aria-hidden="true"
@@ -541,13 +541,13 @@ export default function MeetingDetailPage() {
               )}
             </ol>
             <div
-              className="mt-4 h-1 overflow-hidden rounded-full bg-warn/20"
+              className="mt-4 h-1 overflow-hidden rounded-full bg-warning/20"
               role="progressbar"
               aria-label="Processing meeting"
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <div className="h-full w-1/3 rounded-full bg-warn animate-progress" />
+              <div className="h-full w-1/3 rounded-full bg-warning animate-progress" />
             </div>
           </div>
         )}
@@ -555,27 +555,27 @@ export default function MeetingDetailPage() {
         {/* Static skeleton */}
         {isProcessing && (
           <div className="mt-7 space-y-2" aria-hidden="true">
-            <div className="h-4 w-28 rounded-sm bg-surface-2" />
-            <div className="h-3.5 w-full rounded-sm bg-surface-2" />
-            <div className="h-3.5 w-11/12 rounded-sm bg-surface-2" />
-            <div className="h-3.5 w-2/3 rounded-sm bg-surface-2" />
+            <div className="h-4 w-28 rounded-sm bg-muted" />
+            <div className="h-3.5 w-full rounded-sm bg-muted" />
+            <div className="h-3.5 w-11/12 rounded-sm bg-muted" />
+            <div className="h-3.5 w-2/3 rounded-sm bg-muted" />
           </div>
         )}
 
         {/* Failed state */}
         {isFailed && (
-          <div className="mt-7 rounded-lg border border-danger/20 bg-danger-soft px-5 py-4">
-            <p className="text-ui font-semibold text-danger">
+          <div className="mt-7 rounded-lg border border-destructive/32 bg-destructive/8 px-5 py-4">
+            <p className="text-ui font-semibold text-destructive-foreground">
               Processing failed
             </p>
-            <p className="mt-1 text-ui-sm leading-relaxed text-danger">
+            <p className="mt-1 text-ui-sm leading-relaxed text-destructive-foreground">
               The meeting wasn&apos;t processed to the end. You can retry — if
               it keeps failing, the recording is kept so nothing is lost.
             </p>
             {jobs
               .filter((j) => j.status === "failed")
               .map((j) => (
-                <p key={j.id} className="mt-2 text-ui-sm text-danger">
+                <p key={j.id} className="mt-2 text-ui-sm text-destructive-foreground">
                   {JOB_LABELS[j.jobType] ?? j.jobType}:{" "}
                   {j.lastError ?? "Unknown error"}
                 </p>
@@ -583,7 +583,7 @@ export default function MeetingDetailPage() {
             <button
               onClick={handleRetry}
               disabled={retrying}
-              className="mt-4 inline-flex h-9 items-center rounded-md border border-danger/30 bg-surface px-4 text-ui font-medium text-danger transition-colors duration-150 ease-out-soft hover:bg-danger-soft disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+              className="mt-4 inline-flex h-9 items-center rounded-md border border-destructive/32 bg-card px-4 text-ui font-medium text-destructive-foreground transition-colors duration-150 ease-out-soft hover:bg-destructive/8 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
             >
               {retrying ? "Retrying…" : "Retry processing"}
             </button>
@@ -594,7 +594,7 @@ export default function MeetingDetailPage() {
         {(meeting.status === "completed" || meeting.status === "failed") && (
           <>
             <div
-              className="mt-7 flex gap-1 border-b border-line"
+              className="mt-7 flex gap-1 border-b border-border"
               role="tablist"
               aria-label="Meeting views"
             >
@@ -614,13 +614,13 @@ export default function MeetingDetailPage() {
                   onKeyDown={(e) => handleTabKeyDown(e, i)}
                   className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pb-3 pt-2 text-ui font-medium sm:px-3.5 transition-colors duration-150 ease-out-soft cursor-pointer ${
                     tab === t.key
-                      ? "border-accent text-ink"
-                      : "border-transparent text-ink-2 hover:text-ink"
+                      ? "border-primary text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {t.label}
                   {t.key === "actions" && (
-                    <span className="rounded-full bg-surface-2 px-1.5 py-0.5 text-meta text-ink-2 tabular-nums">
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-meta text-muted-foreground tabular-nums">
                       {t.count}
                     </span>
                   )}
@@ -651,16 +651,16 @@ export default function MeetingDetailPage() {
                     )}
                     {summary.headings.map((h, i) => (
                       <div key={i} className={i === 0 ? "" : "mt-9"}>
-                        <h2 className="text-h3 font-semibold text-ink">
+                        <h2 className="text-h3 font-semibold text-foreground">
                           {h.heading}
                         </h2>
-                        <p className="mt-2.5 whitespace-pre-wrap text-ui leading-relaxed text-ink-2">
+                        <p className="mt-2.5 whitespace-pre-wrap text-ui leading-relaxed text-muted-foreground">
                           {h.content}
                         </p>
                       </div>
                     ))}
                     {summary.generatedAt && (
-                      <p className="mt-9 border-t border-line pt-5 text-meta text-ink-3">
+                      <p className="mt-9 border-t border-border pt-5 text-meta text-muted-foreground">
                         Summary generated{" "}
                         {formatGenerated(summary.generatedAt)} — grounded in the
                         transcript, with nothing added.
@@ -668,7 +668,7 @@ export default function MeetingDetailPage() {
                     )}
                   </>
                 ) : (
-                  <p className="text-ui text-ink-2">No summary available.</p>
+                  <p className="text-ui text-muted-foreground">No summary available.</p>
                 )}
               </section>
             )}
@@ -683,11 +683,11 @@ export default function MeetingDetailPage() {
                 tabIndex={0}
               >
                 {transcript.length === 0 ? (
-                  <p className="text-ui text-ink-2">
+                  <p className="text-ui text-muted-foreground">
                     No transcript available.
                   </p>
                 ) : (
-                  <div className="divide-y divide-line/70">
+                  <div className="divide-y divide-border">
                     {transcript.map((seg, i) => {
                       const label = seg.speakerLabel;
                       const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
@@ -697,20 +697,20 @@ export default function MeetingDetailPage() {
                           key={seg.id}
                           id={`seg-${seg.id}`}
                           className={`-mx-3 flex gap-3 rounded-md px-3 py-5 transition-colors duration-300 first:pt-0 last:pb-0 sm:gap-4 ${
-                            highlightedSegment === seg.id ? "bg-accent-soft" : ""
+                            highlightedSegment === seg.id ? "bg-accent" : ""
                           }`}
                         >
-                          <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
+                          <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-muted-foreground">
                             {formatTime(seg.startTimeSeconds)}
                           </span>
                           <div className="min-w-0">
                             {showSpeaker && (
-                              <p className="text-ui-sm font-semibold text-ink">
+                              <p className="text-ui-sm font-semibold text-foreground">
                                 {label}
                               </p>
                             )}
                             <p
-                              className={`text-ui leading-relaxed text-ink ${
+                              className={`text-ui leading-relaxed text-foreground ${
                                 showSpeaker ? "mt-1" : ""
                               }`}
                             >
@@ -735,12 +735,12 @@ export default function MeetingDetailPage() {
                 tabIndex={0}
               >
                 {actions.length === 0 ? (
-                  <p className="text-ui text-ink-2">
+                  <p className="text-ui text-muted-foreground">
                     No action items extracted.
                   </p>
                 ) : (
                   <>
-                    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+                    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
                       {actions.map((a) => (
                         <li key={a.id} className="flex items-start gap-3 px-5 py-4">
                           {editingActionId !== a.id && (
@@ -752,8 +752,8 @@ export default function MeetingDetailPage() {
                               onClick={() => handleToggleAction(a.id, a.done)}
                               className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
                                 a.done
-                                  ? "border-accent bg-accent"
-                                  : "border-line-strong bg-surface hover:border-accent/60"
+                                  ? "border-primary bg-primary"
+                                  : "border-input bg-card hover:border-ring"
                               }`}
                             >
                               {a.done && (
@@ -770,7 +770,7 @@ export default function MeetingDetailPage() {
                                     strokeWidth="1.5"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
-                                    className="text-accent-on"
+                                    className="text-primary-foreground"
                                   />
                                 </svg>
                               )}
@@ -783,7 +783,7 @@ export default function MeetingDetailPage() {
                                 value={editDescription}
                                 onChange={(e) => setEditDescription(e.target.value)}
                                 aria-label="Action item description"
-                                className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                                className="w-full rounded-md border border-input bg-card px-3 py-2 text-ui text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
                               />
                               <input
                                 type="text"
@@ -791,21 +791,21 @@ export default function MeetingDetailPage() {
                                 onChange={(e) => setEditOwner(e.target.value)}
                                 placeholder="Owner (optional)"
                                 aria-label="Action item owner"
-                                className="mt-2 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ui-sm text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                                className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-ui-sm text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
                               />
                               <div className="mt-2 flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => handleSaveAction(a.id)}
                                   disabled={savingAction || !editDescription.trim()}
-                                  className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-ui-sm font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                                  className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-ui-sm font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
                                 >
                                   Save
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingActionId(null)}
-                                  className="inline-flex h-8 items-center rounded-md border border-line-strong px-3 text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer"
+                                  className="inline-flex h-8 items-center rounded-md border border-input px-3 text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -815,13 +815,13 @@ export default function MeetingDetailPage() {
                             <div className="min-w-0 flex-1">
                               <p
                                 className={`text-ui ${
-                                  a.done ? "text-ink-3 line-through" : "text-ink"
+                                  a.done ? "text-muted-foreground line-through" : "text-foreground"
                                 }`}
                               >
                                 {a.description}
                               </p>
                               {a.ownerHint && (
-                                <p className="mt-1 text-meta text-ink-3">
+                                <p className="mt-1 text-meta text-muted-foreground">
                                   Suggested owner: {a.ownerHint}
                                 </p>
                               )}
@@ -832,7 +832,7 @@ export default function MeetingDetailPage() {
                               type="button"
                               onClick={() => startEditAction(a)}
                               aria-label={`Edit action item: ${a.description}`}
-                              className="mt-0.5 shrink-0 rounded-md px-2 py-1 text-meta text-ink-3 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                              className="mt-0.5 shrink-0 rounded-md px-2 py-1 text-meta text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
                             >
                               Edit
                             </button>
@@ -840,7 +840,7 @@ export default function MeetingDetailPage() {
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-4 text-meta text-ink-3">
+                    <p className="mt-4 text-meta text-muted-foreground">
                       Action items are extracted from the transcript. Owners are
                       suggestions, not assignments.
                     </p>
@@ -857,7 +857,7 @@ export default function MeetingDetailPage() {
                 aria-labelledby="tab-ask"
                 className="pt-7"
               >
-                <p className="text-ui leading-relaxed text-ink-2">
+                <p className="text-ui leading-relaxed text-muted-foreground">
                   Ask a question about this meeting. The answer comes from the
                   transcript only — nothing is invented.
                 </p>
@@ -870,13 +870,13 @@ export default function MeetingDetailPage() {
                       value={askQuestion}
                       onChange={(e) => setAskQuestion(e.target.value)}
                       placeholder="What was decided about the Q4 roadmap?"
-                      className="h-11 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-4 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                      className="h-11 min-w-0 flex-1 rounded-md border border-input bg-card px-4 text-ui text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
                       disabled={askLoading}
                     />
                     <button
                       type="submit"
                       disabled={askLoading || !askQuestion.trim()}
-                      className="inline-flex h-11 items-center justify-center rounded-md bg-accent px-5 text-ui font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                      className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-ui font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
                     >
                       {askLoading ? (
                         <span className="flex items-center gap-2">
@@ -891,19 +891,19 @@ export default function MeetingDetailPage() {
                 </form>
 
                 {askError && (
-                  <div className="mt-4 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3">
-                    <p className="text-ui-sm text-danger">{askError}</p>
+                  <div className="mt-4 rounded-lg border border-destructive/32 bg-destructive/8 px-4 py-3">
+                    <p className="text-ui-sm text-destructive-foreground">{askError}</p>
                   </div>
                 )}
 
                 {askResult && (
                   <div className="mt-5">
-                    <div className="rounded-lg border border-line bg-surface p-5">
-                      <p className="text-ui leading-relaxed text-ink whitespace-pre-wrap">
+                    <div className="rounded-lg border border-border bg-card p-5">
+                      <p className="text-ui leading-relaxed text-foreground whitespace-pre-wrap">
                         {askResult.answer}
                       </p>
                       {!askResult.answered && (
-                        <p className="mt-2 text-ui-sm text-ink-3">
+                        <p className="mt-2 text-ui-sm text-muted-foreground">
                           The transcript does not contain this information.
                         </p>
                       )}
@@ -911,7 +911,7 @@ export default function MeetingDetailPage() {
 
                     {askResult.citations.length > 0 && (
                       <div className="mt-4">
-                        <h3 className="text-ui-sm font-semibold text-ink">
+                        <h3 className="text-ui-sm font-semibold text-foreground">
                           Citations
                         </h3>
                         <ul className="mt-2 space-y-2">
@@ -924,15 +924,15 @@ export default function MeetingDetailPage() {
                                 <button
                                   type="button"
                                   onClick={() => jumpToSegment(c.segmentId)}
-                                  className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer w-full"
+                                  className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent cursor-pointer w-full"
                                 >
                                   {cited && (
-                                    <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium tabular-nums text-ink-2">
+                                    <span className="mt-0.5 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-meta font-medium tabular-nums text-muted-foreground">
                                       {formatTime(cited.startTimeSeconds)}
                                     </span>
                                   )}
                                   <svg
-                                    className="mt-0.5 shrink-0 text-accent"
+                                    className="mt-0.5 shrink-0 text-foreground"
                                     width="14"
                                     height="14"
                                     viewBox="0 0 14 14"
@@ -987,7 +987,7 @@ function JobStepIcon({ status }: { status: string }) {
           r="6.25"
           stroke="currentColor"
           strokeWidth="1.25"
-          className="text-warn/40"
+          className="text-warning-foreground/50"
         />
         <path
           d="M4.2 7.2l1.9 1.9L10 5.2"
