@@ -9,6 +9,18 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { AppState } from "@/components/AppState";
 import { FirstRunGuide } from "@/components/FirstRunGuide";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
 import { createRequestGate } from "@/lib/request-gate";
 
 interface Meeting {
@@ -134,277 +146,149 @@ export default function DashboardPage() {
   };
 
   if (!isLoaded) {
-    return (
-      <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
-        <AppState
-          variant="loading"
-          title="Loading your meetings"
-          description="Getting your meeting archive ready."
-        />
-      </div>
-    );
+    return <StateFrame><AppState variant="loading" title="Loading your meetings" description="Getting your meeting archive ready." /></StateFrame>;
   }
 
   if (!isSignedIn) {
     return (
-      <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
-        <AppState
-          title="Sign in to view your meetings"
-          description="Your transcripts, summaries, and action items are private to your account."
-        >
-          <Link
-            href="/sign-in"
-            className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-ui font-medium text-primary-foreground no-underline transition-colors hover:bg-primary/90"
-          >
-            Sign in
-          </Link>
+      <StateFrame>
+        <AppState title="Sign in to view your meetings" description="Your transcripts, summaries, and action items are private to your account.">
+          <Button render={<Link href="/sign-in" />} size="lg">Sign in</Button>
         </AppState>
-      </div>
+      </StateFrame>
     );
   }
 
+  const showNewMeeting = loading || meetingsError || meetings.length > 0 || searchResults !== null;
+
   return (
-    <div
-      className={`mx-auto px-6 py-10 sm:py-12 ${
-        !loading && !meetingsError && meetings.length === 0 && searchResults === null
-          ? "max-w-app"
-          : "max-w-2xl"
-      }`}
-    >
-      <div className="flex items-center justify-between">
-        <h1 className="text-h1 font-semibold tracking-tight text-foreground">
-          Meetings
-        </h1>
-        {(loading || meetingsError || meetings.length > 0 || searchResults !== null) && (
-          <Link
-            href="/app/upload"
-            className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-ui font-medium text-primary-foreground no-underline transition-colors duration-150 ease-out-soft hover:bg-primary/90"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 14 14"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M7 2.5v9M2.5 7h9"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-            New meeting
-          </Link>
-        )}
-      </div>
-
-      {/* Search bar */}
-      <div className="relative mt-5">
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-            className="text-muted-foreground"
-          >
-            <path
-              d="M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11ZM14 14l-3.5-3.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+    <div className="mx-auto max-w-app px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-meta font-medium uppercase tracking-[0.14em] text-muted-foreground">Your workspace</p>
+          <h1 className="mt-2 font-heading text-[2rem] font-semibold leading-none tracking-[-0.035em] text-foreground sm:text-[2.5rem]">Meetings</h1>
+          <p className="mt-3 text-ui leading-relaxed text-muted-foreground">Every conversation, decision, and next step in one searchable place.</p>
         </div>
-        <input
-          ref={searchInputRef}
-          id="meeting-search"
-          type="search"
-          value={searchQuery}
-          onChange={(e) => handleSearchInput(e.target.value)}
-          placeholder="Search your meetings…"
-          className="h-11 w-full rounded-lg border border-input bg-card pl-10 pr-10 text-ui text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
-        />
-        {(searchQuery || searchResults) && (
-          <button
-            onClick={clearSearch}
-            className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-muted-foreground transition-colors duration-150 ease-out-soft hover:text-foreground cursor-pointer"
-            aria-label="Clear search"
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-            </svg>
-          </button>
+        {showNewMeeting && (
+          <Button render={<Link href="/app/upload" />} size="xl" className="self-start sm:self-auto">
+            <PlusIcon />
+            New meeting
+          </Button>
         )}
-      </div>
+      </header>
 
-      <div className="mt-6">
-        {/* Search results */}
-        {searchResults !== null && (
-          <div>
-            {searchError ? (
-              <RequestError
-                message="Search failed. Check your connection and try again."
-                onRetry={() => void doSearch(searchQuery)}
-              />
-            ) : (
-              <>
-            <p className="mb-4 text-ui-sm text-muted-foreground" aria-live="polite">
-              {searching
-                ? "Searching…"
-                : searchResults.length === 0
-                  ? ""
-                  : `${searchResults.length} passage${searchResults.length === 1 ? "" : "s"} in ${new Set(searchResults.map((r) => r.meetingId)).size} meeting${new Set(searchResults.map((r) => r.meetingId)).size === 1 ? "" : "s"}`}
-            </p>
-            {searchResults.length > 0 && !searching ? (
-              <ul className="space-y-4">
-                {groupByMeeting(searchResults).map((group) => (
-                  <li key={group.meeting.meetingId}>
-                    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
-                      <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <Link
-                            href={`/app/meetings/${group.meeting.meetingId}`}
-                            className="block truncate text-ui font-medium text-foreground transition-colors duration-150 ease-out-soft hover:text-foreground"
-                          >
-                            {group.meeting.meetingTitle}
-                          </Link>
-                          <p className="mt-0.5 text-meta text-muted-foreground tabular-nums">
-                            {new Date(group.meeting.meetingCreatedAt).toLocaleDateString("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </p>
-                        </div>
-                        <StatusBadge status={group.meeting.meetingStatus} />
-                      </div>
-                      <ul className="divide-y divide-border">
-                        {group.hits.map((r, i) => (
-                          <li key={r.segmentId ?? `${r.meetingId}-summary-${i}`}>
-                            <Link
-                              href={
-                                r.segmentId
-                                  ? `/app/meetings/${r.meetingId}?segment=${r.segmentId}`
-                                  : `/app/meetings/${r.meetingId}`
-                              }
-                              className="group flex items-start gap-3 px-5 py-3.5 no-underline transition-colors duration-150 ease-out-soft hover:bg-muted"
-                            >
-                              {r.matchTime !== null ? (
-                                <span className="mt-0.5 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-meta font-medium tabular-nums text-muted-foreground group-hover:bg-accent group-hover:text-foreground">
-                                  {formatTime(r.matchTime)}
-                                </span>
-                              ) : (
-                                <span className="mt-0.5 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-meta font-medium text-muted-foreground group-hover:bg-accent group-hover:text-foreground">
-                                  {r.segmentId ? "Transcript" : "Summary"}
-                                </span>
-                              )}
-                              <p className="min-w-0 flex-1 text-ui-sm leading-relaxed text-muted-foreground line-clamp-2">
-                                {r.speakerLabel && (
-                                  <span className="font-medium text-foreground">
-                                    {r.speakerLabel}:{" "}
-                                  </span>
-                                )}
-                                {r.snippet}
-                              </p>
-                              <svg
-                                className="mt-1 shrink-0 text-muted-foreground/50 transition-colors duration-150 ease-out-soft group-hover:text-muted-foreground"
-                                width="12"
-                                height="12"
-                                viewBox="0 0 14 14"
-                                fill="none"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  d="M4.5 3 9 7l-4.5 4"
-                                  stroke="currentColor"
-                                  strokeWidth="1.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                              </svg>
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : !searching ? (
-              <NoResults query={searchQuery} onClear={clearSearch} />
-            ) : null}
-              </>
+      <Card className="mt-7 rounded-xl shadow-none">
+        <CardPanel className="p-2">
+          <div className="relative">
+            <Input
+              ref={searchInputRef}
+              id="meeting-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => handleSearchInput(e.target.value)}
+              placeholder="Search summaries, decisions, and transcripts…"
+              aria-label="Search your meetings"
+              className="h-12 border-transparent bg-secondary/45 shadow-none before:hidden hover:bg-secondary/65 sm:h-11 [&_input]:px-11"
+              size="lg"
+            />
+            <span className="pointer-events-none absolute inset-y-0 left-0 z-2 flex items-center pl-4 text-muted-foreground"><SearchIcon /></span>
+            {(searchQuery || searchResults) && (
+              <Button variant="ghost" size="icon" onClick={clearSearch} className="absolute right-1.5 top-1/2 z-2 -translate-y-1/2 text-muted-foreground" aria-label="Clear search">
+                <CloseIcon />
+              </Button>
             )}
           </div>
+        </CardPanel>
+      </Card>
+
+      <div className="mt-6">
+        {searchResults !== null && (
+          <section aria-label="Search results">
+            {searchError ? (
+              <RequestError message="Search failed. Check your connection and try again." onRetry={() => void doSearch(searchQuery)} />
+            ) : (
+              <>
+                <p className="mb-4 min-h-5 text-ui-sm text-muted-foreground" aria-live="polite">
+                  {searching ? "Searching your archive…" : searchResults.length === 0 ? "" : `${searchResults.length} passage${searchResults.length === 1 ? "" : "s"} in ${new Set(searchResults.map((r) => r.meetingId)).size} meeting${new Set(searchResults.map((r) => r.meetingId)).size === 1 ? "" : "s"}`}
+                </p>
+                {searchResults.length > 0 && !searching ? (
+                  <ul className="space-y-4">
+                    {groupByMeeting(searchResults).map((group) => (
+                      <li key={group.meeting.meetingId}>
+                        <Card className="overflow-hidden rounded-xl shadow-xs/5">
+                          <div className="flex items-center gap-3 border-b border-border bg-secondary/25 px-4 py-4 sm:px-5">
+                            <MeetingIcon />
+                            <div className="min-w-0 flex-1">
+                              <Link href={`/app/meetings/${group.meeting.meetingId}`} className="block truncate text-ui font-semibold text-foreground no-underline hover:underline">{group.meeting.meetingTitle}</Link>
+                              <p className="mt-1 text-meta text-muted-foreground tabular-nums">{formatDate(group.meeting.meetingCreatedAt)}</p>
+                            </div>
+                            <StatusBadge status={group.meeting.meetingStatus} />
+                          </div>
+                          <ul className="divide-y divide-border">
+                            {group.hits.map((r, i) => (
+                              <li key={r.segmentId ?? `${r.meetingId}-summary-${i}`}>
+                                <Link
+                                  href={r.segmentId ? `/app/meetings/${r.meetingId}?segment=${r.segmentId}` : `/app/meetings/${r.meetingId}`}
+                                  className="group flex items-start gap-3 px-4 py-4 no-underline transition-colors hover:bg-secondary/35 sm:px-5"
+                                >
+                                  <span className="mt-0.5 shrink-0 rounded-md bg-secondary px-2 py-1 font-mono text-meta font-medium tabular-nums text-muted-foreground group-hover:bg-accent group-hover:text-foreground">
+                                    {r.matchTime !== null ? formatTime(r.matchTime) : r.segmentId ? "Text" : "Summary"}
+                                  </span>
+                                  <p className="min-w-0 flex-1 text-ui-sm leading-relaxed text-muted-foreground line-clamp-2">
+                                    {r.speakerLabel && <span className="font-medium text-foreground">{r.speakerLabel}: </span>}
+                                    {r.snippet}
+                                  </p>
+                                  <ChevronIcon />
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </Card>
+                      </li>
+                    ))}
+                  </ul>
+                ) : !searching ? <NoResults query={searchQuery} onClear={clearSearch} /> : null}
+              </>
+            )}
+          </section>
         )}
 
-        {/* Normal meeting list (no search) */}
         {searchResults === null && (
           <>
             {loading ? (
-              <AppState
-                variant="loading"
-                title="Loading your meetings"
-                description="This should only take a moment."
-              />
+              <AppState variant="loading" title="Loading your meetings" description="This should only take a moment." />
             ) : meetingsError ? (
-              <RequestError
-                message="Couldn’t load your meetings. Check your connection and try again."
-                onRetry={() => void fetchMeetings()}
-              />
+              <RequestError message="Couldn’t load your meetings. Check your connection and try again." onRetry={() => void fetchMeetings()} />
             ) : meetings.length === 0 ? (
               <FirstRunGuide userId={userId ?? "current"} />
             ) : (
-              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-card">
-                {meetings.map((m) => (
-                  <li key={m.id}>
-                    <Link
-                      href={`/app/meetings/${m.id}`}
-                      className="group flex items-center gap-4 px-5 py-4 no-underline transition-colors duration-150 ease-out-soft hover:bg-muted"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-ui font-medium text-foreground">
-                          {m.title}
-                        </p>
-                        <p className="mt-0.5 text-meta text-muted-foreground tabular-nums">
-                          {m.createdAt
-                            ? new Date(m.createdAt).toLocaleDateString("en-GB", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })
-                            : ""}
-                          {m.audioDurationSeconds
-                            ? ` · ${formatDuration(m.audioDurationSeconds)}`
-                            : ""}
-                          {m.sourceType === "paste" ? " · Pasted transcript" : " · Audio"}
-                        </p>
-                      </div>
-                      <StatusBadge status={m.status} />
-                      <svg
-                        className="shrink-0 text-muted-foreground/50 transition-colors duration-150 ease-out-soft group-hover:text-muted-foreground"
-                        width="14"
-                        height="14"
-                        viewBox="0 0 14 14"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M4.5 3 9 7l-4.5 4"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <section aria-labelledby="recent-meetings-heading">
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <h2 id="recent-meetings-heading" className="text-ui-sm font-semibold text-foreground">Recent meetings</h2>
+                  <span className="text-meta text-muted-foreground">{meetings.length} total</span>
+                </div>
+                <Card className="overflow-hidden rounded-xl shadow-xs/5">
+                  <ul className="divide-y divide-border">
+                    {meetings.map((m) => (
+                      <li key={m.id}>
+                        <Link href={`/app/meetings/${m.id}`} className="group flex items-center gap-3 px-4 py-4 no-underline transition-colors hover:bg-secondary/35 sm:gap-4 sm:px-5 sm:py-5">
+                          <MeetingIcon />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-ui font-semibold text-foreground">{m.title}</p>
+                            <p className="mt-1.5 truncate text-meta text-muted-foreground tabular-nums">
+                              {m.createdAt ? formatDate(m.createdAt) : ""}
+                              {m.audioDurationSeconds ? ` · ${formatDuration(m.audioDurationSeconds)}` : ""}
+                              {m.sourceType === "paste" ? " · Pasted transcript" : " · Audio recording"}
+                            </p>
+                          </div>
+                          <StatusBadge status={m.status} />
+                          <ChevronIcon />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </section>
             )}
           </>
         )}
@@ -413,43 +297,46 @@ export default function DashboardPage() {
   );
 }
 
-function RequestError({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
+function StateFrame({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">{children}</div>;
+}
+
+function RequestError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div
-      role="alert"
-      className="rounded-lg border border-destructive/32 bg-destructive/8 px-5 py-4"
-    >
-      <p className="text-ui text-destructive-foreground">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 inline-flex h-9 items-center rounded-md border border-destructive/32 bg-card px-4 text-ui font-medium text-destructive-foreground transition-colors duration-150 ease-out-soft hover:bg-destructive/8 cursor-pointer"
-      >
-        Try again
-      </button>
-    </div>
+    <Alert variant="error" className="px-4 py-4">
+      <AlertTitle className="text-destructive-foreground">Something went wrong</AlertTitle>
+      <AlertDescription className="text-destructive-foreground">{message}</AlertDescription>
+      <Button variant="destructive-outline" size="sm" onClick={onRetry} className="mt-2 w-fit">Try again</Button>
+    </Alert>
   );
 }
 
+function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+  return (
+    <Empty className="rounded-2xl border border-border bg-card py-10 shadow-xs/5">
+      <EmptyHeader>
+        <EmptyMedia variant="icon"><SearchIcon /></EmptyMedia>
+        <EmptyTitle>No matches for “{query.trim()}”</EmptyTitle>
+        <EmptyDescription className="mt-2 max-w-sm leading-relaxed">Check the spelling, try fewer words, or use “quotes” for an exact phrase.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent><Button variant="outline" onClick={onClear}>Clear search</Button></EmptyContent>
+    </Empty>
+  );
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
-  if (mins === 0) return `${secs}s`;
-  return `${mins}m ${secs}s`;
+  return mins === 0 ? `${secs}s` : `${mins}m ${secs}s`;
 }
-
 function formatTime(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
-
 function groupByMeeting(results: SearchResult[]): ResultGroup[] {
   const groups: ResultGroup[] = [];
   const byId = new Map<string, ResultGroup>();
@@ -464,42 +351,18 @@ function groupByMeeting(results: SearchResult[]): ResultGroup[] {
   }
   return groups;
 }
-
-function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
-  return (
-    <div className="rounded-lg border border-border bg-card px-6 py-12 text-center shadow-card">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11ZM14 14l-3.5-3.5" />
-        </svg>
-      </div>
-      <h2 className="mt-4 text-h3 font-semibold text-foreground">
-        No matches for &ldquo;{query.trim()}&rdquo;
-      </h2>
-      <ul className="mx-auto mt-3 max-w-sm list-disc space-y-1 text-left text-ui-sm leading-relaxed text-muted-foreground">
-        <li>Check the spelling, or try a different word.</li>
-        <li>Fewer words find more — one or two work best.</li>
-        <li>
-          Use <span className="font-medium text-foreground">&ldquo;quotes&rdquo;</span>{" "}
-          for an exact phrase.
-        </li>
-      </ul>
-      <button
-        onClick={onClear}
-        className="mt-5 inline-flex h-9 items-center rounded-md border border-input bg-card px-4 text-ui font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
-      >
-        Clear search
-      </button>
-    </div>
-  );
+function MeetingIcon() {
+  return <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-secondary/55 text-muted-foreground max-sm:size-9"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-5"><rect x="3.5" y="3" width="13" height="14" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M6.5 7h7M6.5 10h7M6.5 13h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg></span>;
+}
+function SearchIcon() {
+  return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" className="size-[18px]"><path d="M8 13.5A5.5 5.5 0 1 0 8 2.5a5.5 5.5 0 0 0 0 11ZM15 15l-3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+}
+function PlusIcon() {
+  return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+}
+function CloseIcon() {
+  return <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+}
+function ChevronIcon() {
+  return <svg viewBox="0 0 14 14" fill="none" aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground max-sm:hidden"><path d="M4.5 3 9 7l-4.5 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }

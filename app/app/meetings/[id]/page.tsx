@@ -8,6 +8,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "@/components/AppState";
 import { MeetingNextSteps } from "@/components/MeetingNextSteps";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardPanel } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface MeetingData {
   meeting: {
@@ -310,7 +325,7 @@ export default function MeetingDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-reading px-6 py-10 sm:py-12">
+      <div className="mx-auto max-w-reading px-4 py-8 sm:px-6 sm:py-12">
         <AppState
           variant="loading"
           title="Loading your meeting"
@@ -322,7 +337,7 @@ export default function MeetingDetailPage() {
 
   if (error || !data) {
     return (
-      <div className="mx-auto max-w-reading px-6 py-10 sm:py-12">
+      <div className="mx-auto max-w-reading px-4 py-8 sm:px-6 sm:py-12">
         <AppState
           variant="error"
           title={error ?? "Meeting not found."}
@@ -366,606 +381,345 @@ export default function MeetingDetailPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-app px-6 pb-20 pt-6 lg:px-10">
+    <div className="mx-auto max-w-app px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8">
       <div className="mx-auto max-w-reading">
-        <button
-          onClick={() => router.push("/app")}
-          className="inline-flex items-center gap-1.5 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:text-foreground cursor-pointer"
-        >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M7.5 1.5 3 6l4.5 4.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+        <Button variant="ghost" size="sm" onClick={() => router.push("/app")} className="-ml-2 text-muted-foreground">
+          <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 1.5 3 6l4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
           All meetings
-        </button>
+        </Button>
 
-        {/* Title and meta row */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <h1 className="mt-3 break-words text-h1 font-semibold tracking-tight text-foreground">
-              {meeting.title}
-            </h1>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-ui-sm text-muted-foreground">
-              <span>
-                {new Date(meeting.createdAt).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </span>
-              {meeting.audioDurationSeconds ? (
-                <>
-                  <span className="text-muted-foreground" aria-hidden="true">·</span>
-                  <span className="tabular-nums">
-                    {formatDuration(meeting.audioDurationSeconds)}
-                  </span>
-                </>
-              ) : null}
-              <span className="text-muted-foreground" aria-hidden="true">·</span>
-              <span>
-                {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
-              </span>
-              <StatusBadge status={meeting.status} />
+        <header className="mt-3">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <StatusBadge status={meeting.status} />
+                <Badge variant="outline" size="lg" className="rounded-full font-normal text-muted-foreground">
+                  {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
+                </Badge>
+              </div>
+              <h1 className="break-words font-heading text-[2rem] font-semibold leading-[1.08] tracking-[-0.035em] text-foreground sm:text-[2.5rem]">{meeting.title}</h1>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-sm text-muted-foreground">
+                <span>{formatDate(meeting.createdAt)}</span>
+                {meeting.audioDurationSeconds ? <><span aria-hidden="true">·</span><span className="font-mono text-meta tabular-nums">{formatDuration(meeting.audioDurationSeconds)}</span></> : null}
+              </div>
+            </div>
+
+            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:pt-1">
+              <Menu>
+                <MenuTrigger render={<Button variant="outline" size="lg" aria-label="Export meeting" />}>
+                  <DownloadIcon /> Export <ChevronDownIcon />
+                </MenuTrigger>
+                <MenuPopup align="end" className="w-48">
+                  <MenuItem onClick={() => handleExport("md")}>Markdown <span className="ms-auto text-meta text-muted-foreground">.md</span></MenuItem>
+                  <MenuItem onClick={() => handleExport("pdf")}>PDF <span className="ms-auto text-meta text-muted-foreground">.pdf</span></MenuItem>
+                </MenuPopup>
+              </Menu>
+              <Button variant="ghost" size="lg" onClick={() => setConfirmDelete(true)} aria-label="Delete meeting" className="text-muted-foreground hover:text-destructive-foreground">
+                <TrashIcon /><span className="max-sm:inline sm:hidden">Delete</span>
+              </Button>
             </div>
           </div>
+        </header>
 
-          {/* Action buttons */}
-          <div className="flex w-full flex-wrap items-center gap-2 pt-1 sm:w-auto sm:shrink-0 sm:pt-3">
-            {/* Export */}
-            <details className="relative">
-              <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-input bg-card px-3 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden">
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path d="M7 1.5v8M3.5 6 7 9.5 10.5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M1.5 10.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                Export
-              </summary>
-              <div className="absolute left-0 top-full z-10 min-w-40 pt-1 sm:left-auto sm:right-0">
-                <div className="rounded-lg border border-border bg-card px-1 py-1 shadow-raised">
-                  <button
-                    type="button"
-                    onClick={() => handleExport("md")}
-                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
-                  >
-                    Markdown (.md)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport("pdf")}
-                    className="block w-full rounded-md px-3 py-2 text-left text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
-                  >
-                    PDF (.pdf)
-                  </button>
+        {meeting.status === "awaiting_upload" && (
+          <Alert variant="info" className="mt-7 px-4 py-4">
+            <InfoIcon />
+            <AlertTitle>Waiting for the audio upload</AlertTitle>
+            <AlertDescription className="leading-relaxed">
+              The audio upload did not finish, so processing has not started. Nothing is lost — start again from New meeting and pick the same recording, or delete this meeting if you no longer need it.
+              <Button variant="outline" size="sm" onClick={() => router.push("/app/upload")} className="mt-1 w-fit">Upload the recording again</Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isProcessing && (
+          <Card className="mt-7 overflow-hidden rounded-2xl border-warning/30 bg-warning/4 shadow-none">
+            <CardPanel className="p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning-foreground"><ProcessingIcon /></span>
+                <div>
+                  <h2 className="text-ui font-semibold text-warning-foreground">Processing your meeting</h2>
+                  <p className="mt-1 text-ui-sm leading-relaxed text-muted-foreground">This page updates automatically — you can leave it and come back.</p>
                 </div>
               </div>
-            </details>
-
-            {/* Delete */}
-            {!confirmDelete ? (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:border-destructive/32 hover:text-destructive-foreground cursor-pointer"
-              >
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path d="M2.5 4h9M5.5 4V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1M3.5 4v7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                Delete
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-ui-sm font-medium text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent cursor-pointer disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="inline-flex h-9 items-center rounded-md bg-destructive px-3 text-ui-sm font-medium text-white transition-colors duration-150 ease-out-soft hover:bg-destructive/90 cursor-pointer disabled:opacity-50"
-                >
-                  {deleting ? "Deleting…" : "Confirm"}
-                </button>
+              <ol className="mt-5 grid gap-2 sm:grid-cols-3">
+                {sortedJobs.map((j) => (
+                  <li key={j.id} className={`flex items-center gap-2.5 rounded-lg border border-warning/15 bg-card/60 px-3 py-3 text-ui-sm ${j.status === "pending" ? "text-muted-foreground" : "text-foreground"}`}>
+                    <JobStepIcon status={j.status} />
+                    <span>{JOB_LABELS[j.jobType] ?? j.jobType}</span>
+                  </li>
+                ))}
+                {jobs.length === 0 && <li className="flex items-center gap-2.5 text-ui-sm text-warning-foreground sm:col-span-3"><span className="size-1.5 shrink-0 rounded-full bg-current animate-pulse-soft" aria-hidden="true" />Preparing — waiting for the first worker pass</li>}
+              </ol>
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-warning/20" role="progressbar" aria-label="Processing meeting" aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full w-1/3 rounded-full bg-warning animate-progress" />
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* Awaiting upload state — the audio never finished uploading */}
-        {meeting.status === "awaiting_upload" && (
-          <div className="mt-7 rounded-lg border border-info/32 bg-info/8 px-5 py-4">
-            <p className="text-ui font-semibold text-info-foreground">
-              Waiting for the audio upload
-            </p>
-            <p className="mt-1 text-ui-sm leading-relaxed text-info-foreground">
-              The audio upload did not finish, so processing has not started.
-              Nothing is lost — start again from New meeting and pick the same
-              recording, or delete this meeting if you no longer need it.
-            </p>
-            <button
-              onClick={() => router.push("/app/upload")}
-              className="mt-4 inline-flex h-9 items-center rounded-md border border-info/32 bg-card px-4 text-ui font-medium text-info-foreground transition-colors duration-150 ease-out-soft hover:bg-info/8 cursor-pointer"
-            >
-              Upload the recording again
-            </button>
-          </div>
+            </CardPanel>
+          </Card>
         )}
 
-        {/* Processing state */}
         {isProcessing && (
-          <div className="mt-7 rounded-lg border border-warning/32 bg-warning/10 px-5 py-4">
-            <p className="text-ui font-semibold text-warning-foreground">
-              Processing your meeting
-            </p>
-            <p className="mt-1 text-ui-sm leading-relaxed text-warning-foreground">
-              This page updates automatically — you can leave it and come back.
-            </p>
-            <ol className="mt-4 space-y-2.5">
-              {sortedJobs.map((j) => (
-                <li
-                  key={j.id}
-                  className={`flex items-center gap-2.5 text-ui-sm ${
-                    j.status === "pending" ? "text-warning-foreground/80" : "text-warning-foreground"
-                  }`}
-                >
-                  <JobStepIcon status={j.status} />
-                  {JOB_LABELS[j.jobType] ?? j.jobType}
-                  {j.status === "completed" && " — done"}
-                  {j.status === "running" && " — in progress"}
-                  {j.status === "pending" && " — queued"}
-                </li>
-              ))}
-              {jobs.length === 0 && (
-                <li className="flex items-center gap-2.5 text-ui-sm text-warning-foreground">
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-current animate-pulse-soft"
-                    aria-hidden="true"
-                  />
-                  Preparing — waiting for the first worker pass
-                </li>
-              )}
-            </ol>
-            <div
-              className="mt-4 h-1 overflow-hidden rounded-full bg-warning/20"
-              role="progressbar"
-              aria-label="Processing meeting"
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div className="h-full w-1/3 rounded-full bg-warning animate-progress" />
-            </div>
-          </div>
+          <Card className="mt-5 rounded-2xl shadow-none" aria-hidden="true">
+            <CardPanel className="space-y-3">
+              <Skeleton className="h-5 w-36" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-2/3" />
+            </CardPanel>
+          </Card>
         )}
 
-        {/* Static skeleton */}
-        {isProcessing && (
-          <div className="mt-7 space-y-2" aria-hidden="true">
-            <div className="h-4 w-28 rounded-sm bg-muted" />
-            <div className="h-3.5 w-full rounded-sm bg-muted" />
-            <div className="h-3.5 w-11/12 rounded-sm bg-muted" />
-            <div className="h-3.5 w-2/3 rounded-sm bg-muted" />
-          </div>
-        )}
-
-        {/* Failed state */}
         {isFailed && (
-          <div className="mt-7 rounded-lg border border-destructive/32 bg-destructive/8 px-5 py-4">
-            <p className="text-ui font-semibold text-destructive-foreground">
-              Processing failed
-            </p>
-            <p className="mt-1 text-ui-sm leading-relaxed text-destructive-foreground">
-              The meeting wasn&apos;t processed to the end. You can retry — if
-              it keeps failing, the recording is kept so nothing is lost.
-            </p>
-            {jobs
-              .filter((j) => j.status === "failed")
-              .map((j) => (
-                <p key={j.id} className="mt-2 text-ui-sm text-destructive-foreground">
-                  {JOB_LABELS[j.jobType] ?? j.jobType}:{" "}
-                  {j.lastError ?? "Unknown error"}
-                </p>
+          <Alert variant="error" className="mt-7 px-4 py-4">
+            <ErrorIcon />
+            <AlertTitle>Processing failed</AlertTitle>
+            <AlertDescription className="leading-relaxed text-destructive-foreground">
+              The meeting wasn&apos;t processed to the end. You can retry — if it keeps failing, the recording is kept so nothing is lost.
+              {jobs.filter((j) => j.status === "failed").map((j) => (
+                <p key={j.id} className="mt-1">{JOB_LABELS[j.jobType] ?? j.jobType}: {j.lastError ?? "Unknown error"}</p>
               ))}
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="mt-4 inline-flex h-9 items-center rounded-md border border-destructive/32 bg-card px-4 text-ui font-medium text-destructive-foreground transition-colors duration-150 ease-out-soft hover:bg-destructive/8 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-            >
-              {retrying ? "Retrying…" : "Retry processing"}
-            </button>
-          </div>
+              <Button variant="destructive-outline" size="sm" onClick={handleRetry} loading={retrying} className="mt-1 w-fit">{retrying ? "Retrying…" : "Retry processing"}</Button>
+            </AlertDescription>
+          </Alert>
         )}
 
-        {/* Tabs */}
         {(meeting.status === "completed" || meeting.status === "failed") && (
-          <>
-            <div
-              className="mt-7 flex gap-1 border-b border-border"
-              role="tablist"
-              aria-label="Meeting views"
-            >
-              {tabs.map((t, i) => (
-                <button
-                  key={t.key}
-                  ref={(el) => {
-                    tabRefs.current[i] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`tab-${t.key}`}
-                  aria-selected={tab === t.key}
-                  aria-controls={`panel-${t.key}`}
-                  tabIndex={tab === t.key ? 0 : -1}
-                  onClick={() => activateTab(t.key)}
-                  onKeyDown={(e) => handleTabKeyDown(e, i)}
-                  className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pb-3 pt-2 text-ui font-medium sm:px-3.5 transition-colors duration-150 ease-out-soft cursor-pointer ${
-                    tab === t.key
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t.label}
-                  {t.key === "actions" && (
-                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-meta text-muted-foreground tabular-nums">
-                      {t.count}
-                    </span>
-                  )}
-                </button>
-              ))}
+          <Card className="mt-7 overflow-hidden rounded-2xl shadow-card">
+            <div className="overflow-x-auto border-b border-border bg-secondary/25 px-3 sm:px-5" role="tablist" aria-label="Meeting views">
+              <div className="flex min-w-max gap-1">
+                {tabs.map((t, i) => (
+                  <button
+                    key={t.key}
+                    ref={(el) => { tabRefs.current[i] = el; }}
+                    type="button"
+                    role="tab"
+                    id={`tab-${t.key}`}
+                    aria-selected={tab === t.key}
+                    aria-controls={`panel-${t.key}`}
+                    tabIndex={tab === t.key ? 0 : -1}
+                    onClick={() => activateTab(t.key)}
+                    onKeyDown={(e) => handleTabKeyDown(e, i)}
+                    className={`relative flex h-12 shrink-0 items-center gap-1.5 px-3 text-ui-sm font-medium outline-none transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-2 after:rounded-t-full after:transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 ${
+                      tab === t.key ? "text-foreground after:bg-primary" : "text-muted-foreground after:bg-transparent hover:text-foreground"
+                    }`}
+                  >
+                    {t.label}
+                    {t.key === "actions" && <Badge variant="secondary" size="sm" className="tabular-nums">{t.count}</Badge>}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Summary panel */}
             {tab === "summary" && (
-              <section
-                id="panel-summary"
-                role="tabpanel"
-                aria-labelledby="tab-summary"
-                className="pt-7"
-              >
-                {summary ? (
-                  <>
-                    {meeting.status === "completed" && (
-                      <MeetingNextSteps
-                        meetingId={meeting.id}
-                        onAsk={() => {
-                          setTab("ask");
-                          window.setTimeout(() => askInputRef.current?.focus(), 0);
-                        }}
-                        onSearch={() => router.push("/app?focus=search")}
-                        onActions={() => setTab("actions")}
-                      />
-                    )}
-                    {summary.headings.map((h, i) => (
-                      <div key={i} className={i === 0 ? "" : "mt-9"}>
-                        <h2 className="text-h3 font-semibold text-foreground">
-                          {h.heading}
-                        </h2>
-                        <p className="mt-2.5 whitespace-pre-wrap text-ui leading-relaxed text-muted-foreground">
-                          {h.content}
-                        </p>
-                      </div>
-                    ))}
-                    {summary.generatedAt && (
-                      <p className="mt-9 border-t border-border pt-5 text-meta text-muted-foreground">
-                        Summary generated{" "}
-                        {formatGenerated(summary.generatedAt)} — grounded in the
-                        transcript, with nothing added.
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-ui text-muted-foreground">No summary available.</p>
-                )}
+              <section id="panel-summary" role="tabpanel" aria-labelledby="tab-summary">
+                <CardPanel className="p-5 sm:p-7">
+                  {summary ? (
+                    <>
+                      {meeting.status === "completed" && (
+                        <MeetingNextSteps
+                          meetingId={meeting.id}
+                          onAsk={() => { setTab("ask"); window.setTimeout(() => askInputRef.current?.focus(), 0); }}
+                          onSearch={() => router.push("/app?focus=search")}
+                          onActions={() => setTab("actions")}
+                        />
+                      )}
+                      <article className="mx-auto max-w-reading">
+                        {summary.headings.map((h, i) => (
+                          <section key={i} className={i === 0 ? "" : "mt-7 border-t border-border/70 pt-7"}>
+                            <h2 className="font-heading text-xl font-semibold tracking-[-0.02em] text-foreground">{h.heading}</h2>
+                            <p className="mt-3 whitespace-pre-wrap text-ui leading-[1.75] text-muted-foreground">{h.content}</p>
+                          </section>
+                        ))}
+                        {summary.generatedAt && (
+                          <p className="mt-8 border-t border-border pt-5 text-meta leading-relaxed text-muted-foreground">
+                            Summary generated {formatGenerated(summary.generatedAt)} — grounded in the transcript, with nothing added.
+                          </p>
+                        )}
+                      </article>
+                    </>
+                  ) : <PanelEmpty title="No summary available" description="A summary will appear here when processing completes." />}
+                </CardPanel>
               </section>
             )}
 
-            {/* Transcript panel */}
             {tab === "transcript" && (
-              <section
-                id="panel-transcript"
-                role="tabpanel"
-                aria-labelledby="tab-transcript"
-                className="pt-7"
-                tabIndex={0}
-              >
-                {transcript.length === 0 ? (
-                  <p className="text-ui text-muted-foreground">
-                    No transcript available.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-border">
-                    {transcript.map((seg, i) => {
-                      const label = seg.speakerLabel;
-                      const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
-                      const showSpeaker = label !== null && label !== prevLabel;
-                      return (
-                        <div
-                          key={seg.id}
-                          id={`seg-${seg.id}`}
-                          className={`-mx-3 flex gap-3 rounded-md px-3 py-5 transition-colors duration-300 first:pt-0 last:pb-0 sm:gap-4 ${
-                            highlightedSegment === seg.id ? "bg-accent" : ""
-                          }`}
-                        >
-                          <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-muted-foreground">
-                            {formatTime(seg.startTimeSeconds)}
-                          </span>
-                          <div className="min-w-0">
-                            {showSpeaker && (
-                              <p className="text-ui-sm font-semibold text-foreground">
-                                {label}
-                              </p>
-                            )}
-                            <p
-                              className={`text-ui leading-relaxed text-foreground ${
-                                showSpeaker ? "mt-1" : ""
-                              }`}
-                            >
-                              {seg.text}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Actions panel */}
-            {tab === "actions" && (
-              <section
-                id="panel-actions"
-                role="tabpanel"
-                aria-labelledby="tab-actions"
-                className="pt-7"
-                tabIndex={0}
-              >
-                {actions.length === 0 ? (
-                  <p className="text-ui text-muted-foreground">
-                    No action items extracted.
-                  </p>
-                ) : (
-                  <>
-                    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-                      {actions.map((a) => (
-                        <li key={a.id} className="flex items-start gap-3 px-5 py-4">
-                          {editingActionId !== a.id && (
-                            <button
-                              type="button"
-                              role="checkbox"
-                              aria-checked={a.done}
-                              aria-label={a.done ? "Mark as not done" : "Mark as done"}
-                              onClick={() => handleToggleAction(a.id, a.done)}
-                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
-                                a.done
-                                  ? "border-primary bg-primary"
-                                  : "border-input bg-card hover:border-ring"
-                              }`}
-                            >
-                              {a.done && (
-                                <svg
-                                  width="11"
-                                  height="11"
-                                  viewBox="0 0 12 12"
-                                  fill="none"
-                                  aria-hidden="true"
-                                >
-                                  <path
-                                    d="M2.5 6l2.5 2.5L9.5 3.5"
-                                    stroke="currentColor"
-                                    strokeWidth="1.5"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className="text-primary-foreground"
-                                  />
-                                </svg>
-                              )}
-                            </button>
-                          )}
-                          {editingActionId === a.id ? (
-                            <div className="min-w-0 flex-1">
-                              <input
-                                type="text"
-                                value={editDescription}
-                                onChange={(e) => setEditDescription(e.target.value)}
-                                aria-label="Action item description"
-                                className="w-full rounded-md border border-input bg-card px-3 py-2 text-ui text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
-                              />
-                              <input
-                                type="text"
-                                value={editOwner}
-                                onChange={(e) => setEditOwner(e.target.value)}
-                                placeholder="Owner (optional)"
-                                aria-label="Action item owner"
-                                className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-ui-sm text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
-                              />
-                              <div className="mt-2 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveAction(a.id)}
-                                  disabled={savingAction || !editDescription.trim()}
-                                  className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-ui-sm font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingActionId(null)}
-                                  className="inline-flex h-8 items-center rounded-md border border-input px-3 text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent cursor-pointer"
-                                >
-                                  Cancel
-                                </button>
+              <section id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript" tabIndex={0}>
+                <CardPanel className="p-5 sm:p-7">
+                  {transcript.length === 0 ? <PanelEmpty title="No transcript available" description="Transcript passages will appear here after transcription." /> : (
+                    <div className="mx-auto max-w-reading">
+                      <div className="mb-5 flex items-center justify-between gap-3">
+                        <h2 className="text-ui-sm font-semibold text-foreground">Transcript</h2>
+                        <span className="text-meta text-muted-foreground">{transcript.length} passages</span>
+                      </div>
+                      <div className="divide-y divide-border/70">
+                        {transcript.map((seg, i) => {
+                          const label = seg.speakerLabel;
+                          const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
+                          const showSpeaker = label !== null && label !== prevLabel;
+                          return (
+                            <div key={seg.id} id={`seg-${seg.id}`} className={`-mx-3 flex gap-3 rounded-xl px-3 py-5 transition-colors duration-300 sm:gap-4 ${highlightedSegment === seg.id ? "bg-accent ring-1 ring-ring/20" : ""}`}>
+                              <span className="mt-1 w-11 shrink-0 font-mono text-meta tabular-nums text-muted-foreground">{formatTime(seg.startTimeSeconds)}</span>
+                              <div className="min-w-0">
+                                {showSpeaker && <p className="text-ui-sm font-semibold text-foreground">{label}</p>}
+                                <p className={`text-ui leading-[1.75] text-foreground ${showSpeaker ? "mt-1.5" : ""}`}>{seg.text}</p>
                               </div>
                             </div>
-                          ) : (
-                            <div className="min-w-0 flex-1">
-                              <p
-                                className={`text-ui ${
-                                  a.done ? "text-muted-foreground line-through" : "text-foreground"
-                                }`}
-                              >
-                                {a.description}
-                              </p>
-                              {a.ownerHint && (
-                                <p className="mt-1 text-meta text-muted-foreground">
-                                  Suggested owner: {a.ownerHint}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                          {editingActionId !== a.id && (
-                            <button
-                              type="button"
-                              onClick={() => startEditAction(a)}
-                              aria-label={`Edit action item: ${a.description}`}
-                              className="mt-0.5 shrink-0 rounded-md px-2 py-1 text-meta text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-4 text-meta text-muted-foreground">
-                      Action items are extracted from the transcript. Owners are
-                      suggestions, not assignments.
-                    </p>
-                  </>
-                )}
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </CardPanel>
               </section>
             )}
 
-            {/* Ask panel */}
+            {tab === "actions" && (
+              <section id="panel-actions" role="tabpanel" aria-labelledby="tab-actions" tabIndex={0}>
+                <CardPanel className="p-5 sm:p-7">
+                  {actions.length === 0 ? <PanelEmpty title="No action items extracted" description="Tasks and owners found in the conversation will appear here." /> : (
+                    <div className="mx-auto max-w-reading">
+                      <div className="mb-5 flex items-center justify-between gap-3">
+                        <h2 className="text-ui-sm font-semibold text-foreground">Action items</h2>
+                        <span className="text-meta text-muted-foreground">{openActions} open · {actions.length} total</span>
+                      </div>
+                      <ul className="space-y-2.5">
+                        {actions.map((a) => (
+                          <li key={a.id} className={`flex items-start gap-3 rounded-xl border px-4 py-4 transition-colors ${a.done ? "border-border/60 bg-secondary/25" : "border-border bg-card"}`}>
+                            {editingActionId !== a.id && (
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={a.done}
+                                aria-label={a.done ? "Mark as not done" : "Mark as done"}
+                                onClick={() => handleToggleAction(a.id, a.done)}
+                                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${a.done ? "border-primary bg-primary" : "border-input bg-card hover:border-ring"}`}
+                              >
+                                {a.done && <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" className="size-3 text-primary-foreground"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                              </button>
+                            )}
+                            {editingActionId === a.id ? (
+                              <div className="min-w-0 flex-1">
+                                <Input type="text" value={editDescription} onChange={(e) => setEditDescription(e.target.value)} aria-label="Action item description" size="lg" />
+                                <Input type="text" value={editOwner} onChange={(e) => setEditOwner(e.target.value)} placeholder="Owner (optional)" aria-label="Action item owner" className="mt-2" />
+                                <div className="mt-3 flex items-center gap-2">
+                                  <Button size="sm" onClick={() => handleSaveAction(a.id)} loading={savingAction} disabled={!editDescription.trim()}>Save</Button>
+                                  <Button size="sm" variant="outline" onClick={() => setEditingActionId(null)}>Cancel</Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="min-w-0 flex-1">
+                                <p className={`text-ui leading-relaxed ${a.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{a.description}</p>
+                                {a.ownerHint && <p className="mt-1.5 text-meta text-muted-foreground">Suggested owner: <span className="font-medium">{a.ownerHint}</span></p>}
+                              </div>
+                            )}
+                            {editingActionId !== a.id && <Button variant="ghost" size="sm" onClick={() => startEditAction(a)} aria-label={`Edit action item: ${a.description}`} className="-mr-2 -mt-1 text-muted-foreground">Edit</Button>}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-4 text-meta leading-relaxed text-muted-foreground">Action items are extracted from the transcript. Owners are suggestions, not assignments.</p>
+                    </div>
+                  )}
+                </CardPanel>
+              </section>
+            )}
+
             {tab === "ask" && (
-              <section
-                id="panel-ask"
-                role="tabpanel"
-                aria-labelledby="tab-ask"
-                className="pt-7"
-              >
-                <p className="text-ui leading-relaxed text-muted-foreground">
-                  Ask a question about this meeting. The answer comes from the
-                  transcript only — nothing is invented.
-                </p>
-
-                <form onSubmit={handleAsk} className="mt-4">
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      ref={askInputRef}
-                      type="text"
-                      value={askQuestion}
-                      onChange={(e) => setAskQuestion(e.target.value)}
-                      placeholder="What was decided about the Q4 roadmap?"
-                      className="h-11 min-w-0 flex-1 rounded-md border border-input bg-card px-4 text-ui text-foreground placeholder:text-muted-foreground/72 transition-colors duration-150 ease-out-soft hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
-                      disabled={askLoading}
-                    />
-                    <button
-                      type="submit"
-                      disabled={askLoading || !askQuestion.trim()}
-                      className="inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-ui font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-                    >
-                      {askLoading ? (
-                        <span className="flex items-center gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse-soft" />
-                          Asking…
-                        </span>
-                      ) : (
-                        "Ask"
-                      )}
-                    </button>
-                  </div>
-                </form>
-
-                {askError && (
-                  <div className="mt-4 rounded-lg border border-destructive/32 bg-destructive/8 px-4 py-3">
-                    <p className="text-ui-sm text-destructive-foreground">{askError}</p>
-                  </div>
-                )}
-
-                {askResult && (
-                  <div className="mt-5">
-                    <div className="rounded-lg border border-border bg-card p-5">
-                      <p className="text-ui leading-relaxed text-foreground whitespace-pre-wrap">
-                        {askResult.answer}
-                      </p>
-                      {!askResult.answered && (
-                        <p className="mt-2 text-ui-sm text-muted-foreground">
-                          The transcript does not contain this information.
-                        </p>
-                      )}
+              <section id="panel-ask" role="tabpanel" aria-labelledby="tab-ask">
+                <CardPanel className="p-5 sm:p-7">
+                  <div className="mx-auto max-w-reading">
+                    <div className="rounded-xl bg-secondary/45 p-5">
+                      <h2 className="font-heading text-xl font-semibold text-foreground">Ask the meeting</h2>
+                      <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">The answer comes from this transcript only — nothing is invented.</p>
+                      <form onSubmit={handleAsk} className="mt-4">
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Input ref={askInputRef} type="text" value={askQuestion} onChange={(e) => setAskQuestion(e.target.value)} placeholder="What was decided about the Q4 roadmap?" aria-label="Question about this meeting" disabled={askLoading} size="lg" className="h-11 flex-1 sm:h-10" />
+                          <Button type="submit" loading={askLoading} disabled={!askQuestion.trim()} size="xl" className="sm:min-w-24">{askLoading ? "Asking…" : "Ask"}</Button>
+                        </div>
+                      </form>
                     </div>
 
-                    {askResult.citations.length > 0 && (
-                      <div className="mt-4">
-                        <h3 className="text-ui-sm font-semibold text-foreground">
-                          Citations
-                        </h3>
-                        <ul className="mt-2 space-y-2">
-                          {askResult.citations.map((c, i) => {
-                            const cited = transcript.find(
-                              (s) => s.id === c.segmentId,
-                            );
-                            return (
-                              <li key={i}>
-                                <button
-                                  type="button"
-                                  onClick={() => jumpToSegment(c.segmentId)}
-                                  className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-accent cursor-pointer w-full"
-                                >
-                                  {cited && (
-                                    <span className="mt-0.5 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-meta font-medium tabular-nums text-muted-foreground">
-                                      {formatTime(cited.startTimeSeconds)}
-                                    </span>
-                                  )}
-                                  <svg
-                                    className="mt-0.5 shrink-0 text-foreground"
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 14 14"
-                                    fill="none"
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      d="M5 3.5 2 7l3 3.5M9 10.5 12 7 9 3.5"
-                                      stroke="currentColor"
-                                      strokeWidth="1.5"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                  <span className="line-clamp-2">
-                                    &ldquo;{c.textSnippet}&rdquo;
-                                  </span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
+                    {askError && <Alert variant="error" className="mt-4"><AlertDescription className="text-destructive-foreground">{askError}</AlertDescription></Alert>}
+
+                    {askResult && (
+                      <div className="mt-5">
+                        <div className="rounded-xl border border-border bg-card p-5">
+                          <p className="mb-3 text-meta font-medium uppercase tracking-[0.12em] text-muted-foreground">Answer</p>
+                          <p className="whitespace-pre-wrap text-ui leading-[1.75] text-foreground">{askResult.answer}</p>
+                          {!askResult.answered && <p className="mt-3 text-ui-sm text-muted-foreground">The transcript does not contain this information.</p>}
+                        </div>
+                        {askResult.citations.length > 0 && (
+                          <div className="mt-5">
+                            <h3 className="text-ui-sm font-semibold text-foreground">Citations</h3>
+                            <p className="mt-1 text-meta text-muted-foreground">Select a citation to jump to its place in the transcript.</p>
+                            <ul className="mt-3 space-y-2">
+                              {askResult.citations.map((c, i) => {
+                                const cited = transcript.find((s) => s.id === c.segmentId);
+                                return (
+                                  <li key={i}>
+                                    <button type="button" onClick={() => jumpToSegment(c.segmentId)} className="group flex w-full items-start gap-3 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-left text-ui-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                                      {cited && <span className="mt-0.5 shrink-0 rounded-md bg-secondary px-2 py-1 font-mono text-meta font-medium tabular-nums text-muted-foreground">{formatTime(cited.startTimeSeconds)}</span>}
+                                      <span className="line-clamp-2 leading-relaxed">“{c.textSnippet}”</span>
+                                      <span className="ms-auto mt-1 shrink-0 text-meta text-muted-foreground group-hover:text-foreground">View →</span>
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
+                </CardPanel>
               </section>
             )}
-          </>
+          </Card>
         )}
       </div>
+
+      <AlertDialog open={confirmDelete} onOpenChange={(open) => { if (!deleting) setConfirmDelete(open); }}>
+        <AlertDialogPopup bottomStickOnMobile={false} className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this meeting?</AlertDialogTitle>
+            <AlertDialogDescription className="leading-relaxed">“{meeting.title}” and its audio, transcript, summary, and action items will be permanently deleted. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</Button>
+            <Button variant="destructive" onClick={handleDelete} loading={deleting}>{deleting ? "Deleting…" : "Delete meeting"}</Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
     </div>
   );
+
+}
+
+function PanelEmpty({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="py-10 text-center">
+      <p className="text-ui font-semibold text-foreground">{title}</p>
+      <p className="mx-auto mt-2 max-w-sm text-ui-sm leading-relaxed text-muted-foreground">{description}</p>
+    </div>
+  );
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function DownloadIcon() {
+  return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 11.5v1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+function ChevronDownIcon() {
+  return <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" className="size-3 opacity-60"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+function TrashIcon() {
+  return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4.5 4.5v8a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+function InfoIcon() {
+  return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.25" /><path d="M8 7v4M8 4.5v.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+}
+function ErrorIcon() {
+  return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.25" /><path d="M8 4.5v4.5M8 11.5v.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+}
+function ProcessingIcon() {
+  return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" className="size-5 animate-spin"><circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" /><path d="M15.5 9A6.5 6.5 0 0 0 9 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 }
 
 const TABS_KEYS = { summary: 0, transcript: 1, actions: 2, ask: 3 } as const;

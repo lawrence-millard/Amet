@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import { useState, useRef, useCallback, useEffect } from "react";
 
 import { EXAMPLE_MEETING } from "@/lib/example-meeting";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 const SUPPORTED_TYPES = [
   "audio/mpeg",
@@ -36,9 +42,6 @@ interface CreateMeetingResponse extends ApiErrorResponse {
 interface UploadUrlResponse extends ApiErrorResponse {
   uploadUrl: string;
 }
-
-const fieldClass =
-  "mt-2 h-10 w-full rounded-md border border-input bg-card px-3.5 text-ui text-foreground transition-colors duration-150 ease-out-soft placeholder:text-muted-foreground/72 hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24";
 
 export default function UploadPage() {
   const router = useRouter();
@@ -345,328 +348,215 @@ export default function UploadPage() {
         : "Process transcript";
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10 sm:py-12">
-      <h1 className="text-h1 font-semibold tracking-tight text-foreground">
-        New meeting
-      </h1>
-      <p className="mt-2 text-ui leading-relaxed text-muted-foreground">
-        Add a recording or paste a transcript. Processing starts as soon as you submit.
-      </p>
+    <div className="mx-auto max-w-app px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+      <header className="max-w-2xl">
+        <p className="text-meta font-medium uppercase tracking-[0.14em] text-muted-foreground">Add to your archive</p>
+        <h1 className="mt-2 font-heading text-[2rem] font-semibold leading-none tracking-[-0.035em] text-foreground sm:text-[2.5rem]">New meeting</h1>
+        <p className="mt-3 text-ui leading-relaxed text-muted-foreground">
+          Add a recording or paste a transcript. Processing starts as soon as you submit.
+        </p>
+      </header>
 
-      {exampleLoaded && mode === "paste" && (
-        <div className="mt-5 rounded-lg border border-border bg-accent px-4 py-3" role="status">
-          <p className="text-ui-sm font-semibold text-foreground">Example transcript loaded</p>
-          <p className="mt-1 text-ui-sm leading-relaxed text-muted-foreground">
-            This is editable sample input, not a pre-generated result. Choose Process transcript
-            to create the summary and action items from these words.
-          </p>
-        </div>
-      )}
-
-      {/* Mode toggle */}
-      <div
-        className="mt-6 inline-flex gap-1 rounded-lg border border-border bg-muted p-1"
-        role="group"
-        aria-label="Meeting source"
-      >
-        <button
-          onClick={() => { setMode("upload"); resetError(); }}
-          aria-pressed={mode === "upload"}
-          className={`h-8 rounded-md px-3 text-ui-sm font-medium transition-colors duration-150 ease-out-soft cursor-pointer ${
-            mode === "upload"
-              ? "bg-card text-foreground shadow-card"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Upload audio
-        </button>
-        <button
-          onClick={() => { setMode("paste"); resetError(); }}
-          aria-pressed={mode === "paste"}
-          className={`h-8 rounded-md px-3 text-ui-sm font-medium transition-colors duration-150 ease-out-soft cursor-pointer ${
-            mode === "paste"
-              ? "bg-card text-foreground shadow-card"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Paste transcript
-        </button>
-      </div>
-
-      {/* Form */}
-      <div className="mt-6 space-y-5">
-        <div>
-          <label htmlFor="title" className="block text-ui-sm font-medium text-foreground">
-            Title
-          </label>
-          <input
-            id="title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Q4 roadmap planning"
-            className={fieldClass}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="language" className="block text-ui-sm font-medium text-foreground">
-            Language
-          </label>
-          <div className="relative">
-            <select
-              id="language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-              className={`${fieldClass} appearance-none pr-9`}
-            >
-              <option value="en">English</option>
-              <option value="es">Spanish</option>
-              <option value="fr">French</option>
-              <option value="de">German</option>
-              <option value="pt">Portuguese</option>
-              <option value="it">Italian</option>
-              <option value="nl">Dutch</option>
-              <option value="ja">Japanese</option>
-            </select>
-            <svg
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M2.5 4.5 6 8l3.5-3.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-        </div>
-
-        {mode === "upload" ? (
-          <div>
-            {file ? (
-              <div className="flex items-center gap-3 rounded-lg border border-border bg-muted px-4 py-3">
-                <svg
-                  className="shrink-0 text-foreground"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M8 4h6a3 3 0 0 1 3 3v13H6a1.5 1.5 0 0 1-1.5-1.5V6A2 2 0 0 1 6.5 4H8Z"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M8 4v3h8"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M10 13.5v2.5h4"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-ui font-medium text-foreground">{file.name}</p>
-                  <p className="mt-0.5 text-meta text-muted-foreground tabular-nums">
-                    {(file.size / (1024 * 1024)).toFixed(1)} MB
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={removeFile}
-                  aria-label="Remove file"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out-soft hover:bg-card hover:text-foreground cursor-pointer"
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3 3l8 8M11 3l-8 8"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </button>
+      <div className="mt-7 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <Card className="overflow-hidden rounded-2xl shadow-card">
+          <CardHeader className="border-b border-border bg-secondary/25 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-lg">Meeting source</CardTitle>
+                <CardDescription className="mt-1">Choose how you want to add the conversation.</CardDescription>
               </div>
-            ) : (
-              <label
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={handleDrop}
-                className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border px-6 py-14 text-center transition-colors duration-200 ease-out-soft focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${
-                  dragging
-                    ? "border-primary bg-accent"
-                    : "border-input bg-card hover:border-ring/60"
+              <Badge variant="outline" className="rounded-full text-muted-foreground max-sm:hidden">Step 1 of 1</Badge>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-secondary/60 p-1" role="group" aria-label="Meeting source">
+              <button
+                type="button"
+                onClick={() => { setMode("upload"); resetError(); }}
+                aria-pressed={mode === "upload"}
+                className={`flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
+                  mode === "upload" ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <span
-                  className={`flex h-11 w-11 items-center justify-center rounded-full ${
-                    dragging ? "bg-card text-foreground" : "bg-accent text-foreground"
-                  }`}
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M12 15V4m0 0 4.5 4.5M12 4 7.5 8.5"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </span>
-                <span
-                  className={`mt-4 text-body font-medium ${
-                    dragging ? "text-foreground" : "text-foreground"
-                  }`}
-                >
-                  {dragging ? "Drop to start the upload" : "Drop your recording here"}
-                </span>
-                {!dragging && (
-                  <>
-                    <span className="mt-1 text-ui text-muted-foreground">or</span>
-                    <span className="mt-3 inline-flex h-9 items-center rounded-md border border-input bg-card px-4 text-ui font-medium text-foreground transition-colors duration-150 ease-out-soft group-hover:bg-muted">
-                      Browse files
-                    </span>
-                  </>
-                )}
-                <span className="mt-4 text-meta text-muted-foreground">
-                  MP3, M4A, WAV, WebM, OGG or FLAC
-                  {maxAudioMB !== null ? ` · up to ${maxAudioMB} MB` : ""}
-                </span>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept={SUPPORTED_EXTS}
-                  onChange={handleFileChange}
-                  className="sr-only"
-                  aria-label="Choose an audio file"
-                />
-              </label>
+                <AudioIcon /> Upload audio
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode("paste"); resetError(); }}
+                aria-pressed={mode === "paste"}
+                className={`flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
+                  mode === "paste" ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <TranscriptIcon /> Paste transcript
+              </button>
+            </div>
+          </CardHeader>
+
+          <CardPanel className="space-y-6 p-5 sm:p-6">
+            {exampleLoaded && mode === "paste" && (
+              <Alert variant="info" role="status">
+                <AlertTitle>Example transcript loaded</AlertTitle>
+                <AlertDescription>
+                  This is editable sample input, not a pre-generated result. Choose Process transcript to create the summary and action items from these words.
+                </AlertDescription>
+              </Alert>
             )}
-          </div>
-        ) : (
-          <div>
-            <label htmlFor="pasted-transcript" className="block text-ui-sm font-medium text-foreground">
-              Transcript
-            </label>
-            <textarea
-              id="pasted-transcript"
-              value={pastedText}
-              onChange={(e) => setPastedText(e.target.value)}
-              placeholder="Paste your meeting transcript here…"
-              rows={12}
-              className="mt-2 w-full resize-y rounded-md border border-input bg-card px-3.5 py-2.5 text-ui leading-relaxed text-foreground transition-colors duration-150 ease-out-soft placeholder:text-muted-foreground/72 hover:border-ring/60 focus:border-ring focus:outline-none focus:ring-[3px] focus:ring-ring/24"
-            />
-          </div>
-        )}
 
-        {error && (
-          <div
-            className="flex items-start gap-3 rounded-lg border border-destructive/32 bg-destructive/8 px-4 py-3 text-ui-sm leading-relaxed text-destructive-foreground"
-            role="alert"
-          >
-            <svg className="mt-1 shrink-0" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-              <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.25" />
-              <path
-                d="M7 4v3.5M7 9.7v.2"
-                stroke="currentColor"
-                strokeWidth="1.25"
-                strokeLinecap="round"
-              />
-            </svg>
-            <p>{error}</p>
-          </div>
-        )}
-
-        {uploading && mode === "upload" && stage === "uploading" && (
-          <div>
-            <div className="flex items-center justify-between text-ui-sm text-muted-foreground">
-              <span>Uploading…</span>
-              <span className="tabular-nums">{progress}%</span>
+            <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_160px]">
+              <div>
+                <label htmlFor="title" className="block text-ui-sm font-medium text-foreground">Title</label>
+                <Input
+                  id="title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Q4 roadmap planning"
+                  className="mt-2 h-11 sm:h-10"
+                  size="lg"
+                />
+              </div>
+              <div>
+                <label htmlFor="language" className="block text-ui-sm font-medium text-foreground">Language</label>
+                <div className="relative mt-2">
+                  <select
+                    id="language"
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value)}
+                    className="h-11 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-9 text-ui text-foreground shadow-xs/5 outline-none transition-colors hover:border-ring/60 focus:border-ring focus:ring-[3px] focus:ring-ring/24 sm:h-10 sm:text-ui-sm dark:bg-input/32"
+                  >
+                    <option value="en">English</option>
+                    <option value="es">Spanish</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                    <option value="pt">Portuguese</option>
+                    <option value="it">Italian</option>
+                    <option value="nl">Dutch</option>
+                    <option value="ja">Japanese</option>
+                  </select>
+                  <svg className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                    <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+              </div>
             </div>
-            <div
-              className="mt-2 h-1 overflow-hidden rounded-full bg-border"
-              role="progressbar"
-              aria-label="Upload progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out-soft"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        )}
 
-        <button
-          onClick={handleSubmit}
-          disabled={uploading}
-          aria-busy={uploading}
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 text-ui font-medium text-primary-foreground transition-colors duration-150 ease-out-soft hover:bg-primary/90 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-        >
-          {submittingSpinner(uploading)}
-          {submitLabel}
-        </button>
+            {mode === "upload" ? (
+              <div>
+                <span className="mb-2 block text-ui-sm font-medium text-foreground">Recording</span>
+                {file ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-secondary/35 px-4 py-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-card text-foreground shadow-xs/5"><AudioIcon /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-ui font-medium text-foreground">{file.name}</p>
+                      <p className="mt-1 text-meta text-muted-foreground tabular-nums">{(file.size / (1024 * 1024)).toFixed(1)} MB · ready to upload</p>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={removeFile} aria-label="Remove file" className="text-muted-foreground"><CloseIcon /></Button>
+                  </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={handleDrop}
+                    className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center outline-none transition-all focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/24 ${
+                      dragging ? "border-primary bg-accent" : "border-input bg-secondary/20 hover:border-ring/70 hover:bg-secondary/40"
+                    }`}
+                  >
+                    <span className="flex size-12 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-xs/5 transition-transform group-hover:-translate-y-0.5"><UploadIcon /></span>
+                    <span className="mt-4 text-body font-medium text-foreground">{dragging ? "Drop to start the upload" : "Drop your recording here"}</span>
+                    {!dragging && (
+                      <>
+                        <span className="mt-1 text-ui-sm text-muted-foreground">or choose a file from your device</span>
+                        <span className="mt-4 inline-flex h-9 items-center rounded-lg border border-input bg-card px-4 text-ui-sm font-medium text-foreground shadow-xs/5 transition-colors group-hover:bg-accent">Browse files</span>
+                      </>
+                    )}
+                    <span className="mt-5 text-meta text-muted-foreground">
+                      MP3, M4A, WAV, WebM, OGG or FLAC{maxAudioMB !== null ? ` · up to ${maxAudioMB} MB` : ""}
+                    </span>
+                    <input ref={fileRef} type="file" accept={SUPPORTED_EXTS} onChange={handleFileChange} className="sr-only" aria-label="Choose an audio file" />
+                  </label>
+                )}
+              </div>
+            ) : (
+              <div>
+                <div className="flex items-end justify-between gap-3">
+                  <label htmlFor="pasted-transcript" className="block text-ui-sm font-medium text-foreground">Transcript</label>
+                  <span className="text-meta text-muted-foreground">Include speakers and timestamps if available</span>
+                </div>
+                <Textarea
+                  id="pasted-transcript"
+                  value={pastedText}
+                  onChange={(e) => setPastedText(e.target.value)}
+                  placeholder="Paste your meeting transcript here…"
+                  rows={12}
+                  className="mt-2 [&_textarea]:field-sizing-fixed [&_textarea]:h-80 [&_textarea]:min-h-80 [&_textarea]:resize-y [&_textarea]:leading-relaxed"
+                />
+              </div>
+            )}
+
+            {error && (
+              <Alert variant="error" className="leading-relaxed">
+                <AlertDescription className="text-destructive-foreground">{error}</AlertDescription>
+              </Alert>
+            )}
+
+            {uploading && mode === "upload" && stage === "uploading" && (
+              <div>
+                <div className="flex items-center justify-between text-ui-sm text-muted-foreground"><span>Uploading your recording…</span><span className="tabular-nums">{progress}%</span></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border" role="progressbar" aria-label="Upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                  <div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out-soft" style={{ width: `${progress}%` }} />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-meta leading-relaxed text-muted-foreground">You can leave the meeting page while processing runs.</p>
+              <Button onClick={handleSubmit} disabled={uploading} loading={uploading} aria-busy={uploading} size="xl" className="sm:min-w-44">
+                {submitLabel}
+              </Button>
+            </div>
+          </CardPanel>
+        </Card>
+
+        <aside className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1" aria-label="What happens next">
+          <Card className="rounded-2xl bg-secondary/30 shadow-none">
+            <CardHeader className="pb-3"><CardTitle className="text-base">What happens next</CardTitle></CardHeader>
+            <CardPanel>
+              <ol className="space-y-4">
+                <ProcessStep number="1" title="Add your words" description="Amet stores the recording or transcript with your meeting." />
+                <ProcessStep number="2" title="Generate the outcome" description="Audio is transcribed, then summarized with action items." />
+                <ProcessStep number="3" title="Review and ask" description="Check the result and follow citations back to the source." />
+              </ol>
+            </CardPanel>
+          </Card>
+          <Card className="rounded-2xl shadow-none">
+            <CardPanel className="p-5">
+              <p className="text-ui-sm font-semibold text-foreground">Grounded in your conversation</p>
+              <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">Summaries and answers are generated from the meeting content, with transcript citations available for review.</p>
+            </CardPanel>
+          </Card>
+        </aside>
       </div>
     </div>
   );
+
 }
 
-function submittingSpinner(uploading: boolean) {
-  if (!uploading) return null;
+function ProcessStep({ number, title, description }: { number: string; title: string; description: string }) {
   return (
-    <svg
-      className="animate-spin"
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.5" />
-      <path
-        d="M12.5 7A5.5 5.5 0 0 1 7 12.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
+    <li className="flex gap-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-card font-mono text-meta text-muted-foreground">{number}</span>
+      <div><p className="text-ui-sm font-medium text-foreground">{title}</p><p className="mt-1 text-meta leading-relaxed text-muted-foreground">{description}</p></div>
+    </li>
   );
+}
+function AudioIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-5"><rect x="8" y="2.5" width="4" height="9" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M5.5 9v1a4.5 4.5 0 0 0 9 0V9M10 14.5v3M7.5 17.5h5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>;
+}
+function TranscriptIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-5"><rect x="3.5" y="2.5" width="13" height="15" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M6.5 7h7M6.5 10h7M6.5 13h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>;
+}
+function UploadIcon() {
+  return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-5"><path d="M12 15V4m0 0 4.5 4.5M12 4 7.5 8.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+function CloseIcon() {
+  return <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 }
