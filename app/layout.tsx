@@ -1,7 +1,7 @@
-import { ClerkProvider } from "@clerk/nextjs";
 import { Inter, Instrument_Serif } from "next/font/google";
 import type { Metadata } from "next";
 
+import { ClerkProviderGate } from "@/components/ClerkProviderGate";
 import { baseOpenGraph, siteUrl } from "@/lib/site";
 
 import "./globals.css";
@@ -49,7 +49,7 @@ export default function RootLayout({
     >
       <body className="bg-paper font-sans text-ink antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <ClerkProvider>{children}</ClerkProvider>
+        <ClerkProviderGate>{children}</ClerkProviderGate>
       </body>
     </html>
   );
