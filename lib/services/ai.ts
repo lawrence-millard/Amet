@@ -4,9 +4,12 @@
 // fallback list of free models, validates JSON output against a schema,
 // retries once on parse failure, and handles 429 with backoff.
 
+import { timeoutWithinBudget } from "./budget";
 import type { AIService, SummaryResult, SummaryHeadings, ActionItem, AskResult } from "./types";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const DEFAULT_TIMEOUT_MS = 20_000;
+const MAX_TIMEOUT_MS = 45_000;
 
 const FALLBACK_MODELS = [
   process.env.OPENROUTER_MODEL,
@@ -228,6 +231,29 @@ function validateAskResult(
   return { ...result, citations };
 }
 
+export function resolveOpenRouterTimeoutMs(): number {
+  const configured = Number(process.env.OPENROUTER_TIMEOUT_MS);
+  const capped = Math.min(
+    Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_TIMEOUT_MS,
+    MAX_TIMEOUT_MS,
+  );
+  return timeoutWithinBudget(capped);
+}
+
+async function fetchWithTimeout(model: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(OPENROUTER_URL, {
+      ...init,
+      signal: AbortSignal.timeout(resolveOpenRouterTimeoutMs()),
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw new Error(`OpenRouter request timed out (${model})`);
+    }
+    throw error;
+  }
+}
+
 async function tryAskModel(
   model: string,
   system: string,
@@ -244,7 +270,7 @@ async function tryAskModel(
   };
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(OPENROUTER_URL, {
+    const res = await fetchWithTimeout(model, {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -336,7 +362,7 @@ async function tryModel(
 
   // Try up to 2 times (initial + 1 retry on JSON parse failure)
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(OPENROUTER_URL, {
+    const res = await fetchWithTimeout(model, {
       method: "POST",
       headers,
       body: JSON.stringify({
