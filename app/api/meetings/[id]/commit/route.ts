@@ -9,8 +9,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { storage, uploadLimitBytes } from "@/lib/services";
-import { clearBudget, startBudget } from "@/lib/services/budget";
-import { runJobForMeeting } from "@/lib/services/jobs";
+import { scheduleProcessingDrain } from "@/lib/services/processing-trigger";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -141,26 +140,10 @@ export async function POST(
     );
   }
 
-  // Optional fallback for platforms without a frequent cron: run one job for
-  // this meeting before answering. Bounded by the function duration; whatever is
-  // left waits for the next drain, and a stalled run is reclaimed by the claim.
-  let inline: { jobType: string; status: string } | null = null;
-  if (process.env.INLINE_FIRST_JOB === "true") {
-    // 45 s of the 60 s limit: the Groq request shrinks to what is left, so the
-    // outcome is always persisted.
-    startBudget(45_000);
-    try {
-      const run = await runJobForMeeting(id);
-      if (run) inline = { jobType: run.jobType, status: run.status };
-    } catch (error) {
-      console.error(
-        "[commit] inline processing failed:",
-        error instanceof Error ? error.message : String(error),
-      );
-    } finally {
-      clearBudget();
-    }
-  }
+  // The upload response should not wait for transcription and two AI stages.
+  // Next keeps the invocation alive for this post-response drain; cron remains
+  // the backstop if scheduling fails or the invocation is terminated.
+  const processingTriggered = scheduleProcessingDrain();
 
   return NextResponse.json({
     ok: true,
@@ -169,6 +152,6 @@ export async function POST(
       title: meeting.title,
       status: "uploaded",
     },
-    inline,
+    processingTriggered,
   });
 }

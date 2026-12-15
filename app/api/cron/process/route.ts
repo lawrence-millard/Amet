@@ -11,8 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Jobs per invocation. Kept small so one call stays inside the function limit. */
-export const MAX_JOBS_PER_INVOCATION = 3;
+/** Jobs per invocation. The work budget still stops a slow run before 60 s. */
+export const MAX_JOBS_PER_INVOCATION = 6;
 
 /**
  * Work budget inside the 60 s function limit. Long calls (the Groq request)

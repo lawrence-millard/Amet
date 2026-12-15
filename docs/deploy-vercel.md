@@ -1,8 +1,9 @@
 # Deploying Amet to Vercel
 
 Vercel runs Amet's Next.js app, Neon runs Postgres, Cloudflare R2 holds the audio,
-Groq transcribes it, OpenRouter writes the summaries, and a Vercel Cron invocation
-drains the processing queue. There is no local Whisper and no long-running worker
+Groq transcribes it, OpenRouter writes the summaries, and committing an upload
+triggers an immediate queue drain. Vercel Cron and an optional external pinger
+are backstops. There is no local Whisper and no long-running worker
 in production: Vercel cannot run torch/speechbrain, and it does not keep a process
 alive between requests.
 
@@ -91,9 +92,6 @@ If you deploy on a domain Clerk does not know, add that domain under
    | `CRON_SECRET` | `openssl rand -hex 32` |
    | `TRUST_PROXY_HEADERS` | `true` |
 
-   Optional: `INLINE_FIRST_JOB=true` makes the commit route run the first job
-   before answering (see step 7).
-
    `TRANSCRIBER=groq` is what keeps Python out of the deployment. Leave
    `FAKE_SERVICES` unset (anything other than `true` uses the real services).
    `TRUST_PROXY_HEADERS=true` is required: without it the production build answers
@@ -159,12 +157,18 @@ repair.
 
 ## 7. Cron: draining the queue
 
-`vercel.json` registers `GET /api/cron/process` on the schedule `0 3 * * *`, and
-Vercel sends `Authorization: Bearer $CRON_SECRET` (it uses the env var literally
-named `CRON_SECRET`). The route claims up to three jobs per invocation — a whole
-meeting is transcription, summary and action items — and returns
-`{"ok":true,"processed":3,"jobs":[…],"errors":[]}`. It answers **401** without the
-secret, and 401 in any environment where `CRON_SECRET` is unset.
+Committing an upload schedules `GET /api/cron/process` through Next's `after()`
+hook, so the response returns immediately and the same invocation then drains the
+queue. The internal request carries `Authorization: Bearer $CRON_SECRET`; no
+browser credential or inbound hostname is used. `CRON_SECRET` is therefore
+required for both the immediate trigger and scheduled drains.
+
+`vercel.json` also registers the route on the schedule `0 3 * * *` as a backstop,
+and Vercel signs those requests with the same variable. The route claims up to six
+jobs per invocation (two complete meetings when fast), still bounded by its 45 s
+work budget, and returns `{"ok":true,"processed":3,"jobs":[…],"errors":[]}` for
+one complete meeting. It answers **401** without the secret, and 401 in any
+environment where `CRON_SECRET` is unset.
 
 **Plan limit, read this before you pick a schedule.** Vercel Hobby accepts cron
 jobs that run **once per day at most**; a sub-daily expression fails the
@@ -209,17 +213,10 @@ What to expect from either free path:
 - scheduling is not exact — GitHub's scheduler is frequently 5–15 minutes late
   under load and disables schedules after 60 days of repository inactivity;
   cron-job.org is usually within a minute but its free tier rate-limits.
-- each hit handles three jobs, so one meeting needs one hit; a backlog of five
-  meetings needs two or three hits, i.e. up to ten minutes.
-- a five-minute cadence means an upload takes roughly one to six minutes to a
-  transcript rather than the ~15 seconds Pro's two-minute cron gives.
-
-**Cheapest in-app alternative: `INLINE_FIRST_JOB=true`.** The commit route then
-runs one job before it answers, so the meeting starts processing the moment the
-upload lands and the rest of the queue still drains on the schedule. It costs
-request time (the client waits while the first job runs, bounded by the function
-duration) and it does not replace a scheduler — a queue still only finishes when
-something calls the route.
+- each hit can handle six jobs, so one meeting needs one hit and a small backlog
+  can often clear in one hit when the 45 s work budget allows;
+- the pinger is only a fallback for failed post-response drains and retryable
+  jobs. Normal uploads should start immediately without waiting for its cadence.
 
 Check that a drain actually drained:
 
