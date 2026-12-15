@@ -197,6 +197,69 @@ test("jobs: overlapping drains cannot run action items before summary", { skip: 
   }
 });
 
+test("jobs: pasted meetings keep their existing action-item stage", { skip: skipDb }, async () => {
+  const { db, schema } = await import("../db/index.ts");
+  const { eq } = await import("drizzle-orm");
+  const { enableFakeServices } = await import("../lib/services/index.ts");
+  const { processNextJob } = await import("../lib/services/pipeline.ts");
+
+  enableFakeServices();
+
+  const [user] = await db
+    .insert(schema.users)
+    .values({ clerkId: `paste-jobs-${Date.now()}`, email: "paste-jobs@test.example.com" })
+    .returning();
+  const [meeting] = await db
+    .insert(schema.meetings)
+    .values({
+      userId: user.id,
+      title: "Pasted stages",
+      sourceType: "paste",
+      pastedTranscript: "Speaker 1: We decided to ship on Friday.",
+      status: "processing",
+    })
+    .returning();
+  await db.insert(schema.transcriptSegments).values({
+    meetingId: meeting.id,
+    segmentIndex: 0,
+    startTimeSeconds: 0,
+    endTimeSeconds: 5,
+    text: "Speaker 1: We decided to ship on Friday.",
+  });
+  await db.insert(schema.processingJobs).values([
+    { meetingId: meeting.id, jobType: "summary", status: "pending" },
+    { meetingId: meeting.id, jobType: "action_items", status: "pending" },
+  ]);
+
+  try {
+    const summary = await processNextJob(meeting.id);
+    assert.equal(summary?.status, "completed");
+
+    const afterSummary = await db.query.processingJobs.findMany({
+      where: (j, { eq: e }) => e(j.meetingId, meeting.id),
+    });
+    assert.equal(
+      afterSummary.filter((job) => job.jobType === "action_items").length,
+      1,
+      "summary completion must not duplicate the pre-queued action-item stage",
+    );
+
+    const actions = await processNextJob(meeting.id);
+    assert.equal(actions?.status, "completed");
+    const stored = await db.query.meetings.findFirst({
+      where: (m, { eq: e }) => e(m.id, meeting.id),
+    });
+    assert.equal(stored?.status, "completed");
+  } finally {
+    await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, meeting.id));
+    await db.delete(schema.transcriptSegments).where(eq(schema.transcriptSegments.meetingId, meeting.id));
+    await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, meeting.id));
+    await db.delete(schema.processingJobs).where(eq(schema.processingJobs.meetingId, meeting.id));
+    await db.delete(schema.meetings).where(eq(schema.meetings.id, meeting.id));
+    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  }
+});
+
 test("jobs: failed dependent enqueue rolls back completion and retries", { skip: skipDb }, async () => {
   const { db, schema } = await import("../db/index.ts");
   const { eq } = await import("drizzle-orm");

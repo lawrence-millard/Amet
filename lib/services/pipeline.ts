@@ -178,6 +178,14 @@ export async function processNextJob(
     }
 
     const completed = await db.transaction(async (tx) => {
+      // Match deletion's lock order so completion and purge cannot deadlock.
+      const [activeMeeting] = await tx
+        .select({ id: schema.meetings.id })
+        .from(schema.meetings)
+        .where(and(eq(schema.meetings.id, meetingId), isNull(schema.meetings.deletedAt)))
+        .for("update");
+      if (!activeMeeting) return false;
+
       const [updated] = await tx
         .update(schema.processingJobs)
         .set({ status: "completed", completedAt: new Date(), updatedAt: new Date() })
@@ -187,18 +195,29 @@ export async function processNextJob(
 
       // Completion and the next stage commit together. A failed enqueue leaves
       // the parent running so the existing catch path makes it retryable.
-      if (job.jobType === "transcription") {
-        await tx.insert(schema.processingJobs).values({
-          meetingId,
-          jobType: "summary",
-          status: "pending",
-        });
-      } else if (job.jobType === "summary") {
-        await tx.insert(schema.processingJobs).values({
-          meetingId,
-          jobType: "action_items",
-          status: "pending",
-        });
+      const nextJobType = job.jobType === "transcription"
+        ? "summary"
+        : job.jobType === "summary"
+          ? "action_items"
+          : null;
+      if (nextJobType) {
+        const [existing] = await tx
+          .select({ id: schema.processingJobs.id })
+          .from(schema.processingJobs)
+          .where(
+            and(
+              eq(schema.processingJobs.meetingId, meetingId),
+              eq(schema.processingJobs.jobType, nextJobType),
+            ),
+          )
+          .limit(1);
+        if (!existing) {
+          await tx.insert(schema.processingJobs).values({
+            meetingId,
+            jobType: nextJobType,
+            status: "pending",
+          });
+        }
       } else if (job.jobType === "action_items") {
         await tx
           .update(schema.meetings)
