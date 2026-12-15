@@ -90,6 +90,7 @@ test("cache headers match the public and private route policy", { skip: skipHttp
         headers.get("cache-control"),
         "private, no-cache, no-store, max-age=0, must-revalidate",
       );
+      assert.equal(headers.get("vercel-cdn-cache-control"), "no-store");
     });
   }
 });
