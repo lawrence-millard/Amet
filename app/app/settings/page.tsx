@@ -68,9 +68,9 @@ export default function SettingsPage() {
       <section className="mt-8">
         <h2 className="text-h3 font-semibold text-ink">Account</h2>
         <div className="mt-4 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-          <div className="flex items-center justify-between px-5 py-4">
+          <div className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <span className="text-ui text-ink-2">Email</span>
-            <span className="text-ui font-medium text-ink">{email ?? "—"}</span>
+            <span className="min-w-0 break-all text-ui font-medium text-ink sm:text-right">{email ?? "—"}</span>
           </div>
         </div>
       </section>

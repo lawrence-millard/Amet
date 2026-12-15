@@ -15,6 +15,10 @@ import {
   fakeStorage,
 } from "../lib/services/index.ts";
 import { processNextJob } from "../lib/services/pipeline.ts";
+import {
+  hardDeleteMeeting,
+  MeetingStorageDeletionError,
+} from "../lib/services/meeting-deletion.ts";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required");
@@ -228,7 +232,7 @@ test("export: meeting has required data for export", async () => {
 
 // ─── Test 4: Delete meeting ──────────────────────────────────────────────────
 
-test("delete: meeting soft-deleted and audio removed from storage", async () => {
+test("delete: meeting and every child row are hard-deleted with audio", async () => {
   enableFakeServices();
 
   const user = await createUser(`clerk-del-${Date.now()}`);
@@ -238,42 +242,88 @@ test("delete: meeting soft-deleted and audio removed from storage", async () => 
   await db.insert(schema.meetings).values({
     id: mId, userId: user.id, title: "Delete Test",
     sourceType: "upload", audioR2Key: audioKey, audioFormat: "mp3",
-    language: "en", status: "uploaded",
+    language: "en", status: "completed",
   });
-
-  const store = fakeStorage();
-  await store.put(audioKey, Buffer.from("fake-audio"), "audio/mp3");
-  assert.ok(store.has(audioKey), "Audio should be in storage before delete");
-
+  await db.insert(schema.transcriptSegments).values({
+    meetingId: mId, segmentIndex: 0, startTimeSeconds: 0, endTimeSeconds: 1, text: "Private text",
+  });
+  await db.insert(schema.summaries).values({ meetingId: mId, headings: [], rawText: "Private summary" });
+  await db.insert(schema.actionItems).values({ meetingId: mId, description: "Private action" });
+  await db.insert(schema.qaEntries).values({ meetingId: mId, question: "Question", answer: "Answer", citations: [] });
   await db.insert(schema.processingJobs).values({ meetingId: mId, jobType: "transcription", status: "pending" });
   await db.insert(schema.processingJobs).values({ meetingId: mId, jobType: "summary", status: "running" });
 
-  // Cancel pending/running jobs PENDING FIRST to match route handler order
-  await db.update(schema.processingJobs)
-    .set({ status: "failed", lastError: "Meeting deleted", completedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(schema.processingJobs.meetingId, mId), eq(schema.processingJobs.status, "pending")));
+  const store = fakeStorage();
+  await store.put(audioKey, Buffer.from("fake-audio"), "audio/mp3");
 
-  await db.update(schema.processingJobs)
-    .set({ status: "failed", lastError: "Meeting deleted", completedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(schema.processingJobs.meetingId, mId), eq(schema.processingJobs.status, "running")));
+  try {
+    await hardDeleteMeeting({ meetingId: mId, userId: user.id, audioR2Key: audioKey });
+    assert.equal(store.has(audioKey), false, "Audio should be removed from storage");
 
-  await storage().delete(audioKey);
-  assert.ok(!store.has(audioKey), "Audio should be removed from storage");
+    const [meeting, segments, summaries, actions, qaEntries, jobs] = await Promise.all([
+      db.query.meetings.findMany({ where: eq(schema.meetings.id, mId) }),
+      db.query.transcriptSegments.findMany({ where: eq(schema.transcriptSegments.meetingId, mId) }),
+      db.query.summaries.findMany({ where: eq(schema.summaries.meetingId, mId) }),
+      db.query.actionItems.findMany({ where: eq(schema.actionItems.meetingId, mId) }),
+      db.query.qaEntries.findMany({ where: eq(schema.qaEntries.meetingId, mId) }),
+      db.query.processingJobs.findMany({ where: eq(schema.processingJobs.meetingId, mId) }),
+    ]);
+    assert.equal(meeting.length, 0, "the meeting row and pasted text must be gone");
+    assert.equal(segments.length, 0, "transcript segments must be gone");
+    assert.equal(summaries.length, 0, "summaries must be gone");
+    assert.equal(actions.length, 0, "action items must be gone");
+    assert.equal(qaEntries.length, 0, "Q&A history must be gone");
+    assert.equal(jobs.length, 0, "processing history must be gone");
+  } finally {
+    await cleanup(mId, user.id);
+  }
+});
 
-  await db.update(schema.meetings)
-    .set({ deletedAt: new Date(), updatedAt: new Date() })
-    .where(eq(schema.meetings.id, mId));
+test("delete: storage failure preserves database rows for retry", async () => {
+  enableFakeServices();
 
-  const found = await db.query.meetings.findFirst({
-    where: and(eq(schema.meetings.id, mId), isNull(schema.meetings.deletedAt)),
+  const user = await createUser(`clerk-del-retry-${Date.now()}`);
+  const mId = crypto.randomUUID();
+  const audioKey = `users/${user.id}/meetings/${mId}/audio.mp3`;
+  await db.insert(schema.meetings).values({
+    id: mId, userId: user.id, title: "Delete Retry", sourceType: "upload",
+    audioR2Key: audioKey, status: "completed",
   });
-  assert.equal(found, undefined, "Meeting should not be visible after soft-delete");
+  await db.insert(schema.transcriptSegments).values({
+    meetingId: mId, segmentIndex: 0, startTimeSeconds: 0, endTimeSeconds: 1, text: "Keep on failure",
+  });
+  await db.insert(schema.processingJobs).values({ meetingId: mId, jobType: "transcription", status: "pending" });
+  await db.insert(schema.processingJobs).values({ meetingId: mId, jobType: "summary", status: "running" });
 
-  const row = await db.query.meetings.findFirst({ where: eq(schema.meetings.id, mId) });
-  assert.ok(row, "Meeting row should still exist");
-  assert.ok(row.deletedAt, "Should have deletedAt set");
+  const store = fakeStorage();
+  await store.put(audioKey, Buffer.from("fake-audio"), "audio/mp3");
+  store.delete = async () => {
+    throw new Error("storage unavailable");
+  };
 
-  await cleanup(mId, user.id);
+  try {
+    await assert.rejects(
+      hardDeleteMeeting({ meetingId: mId, userId: user.id, audioR2Key: audioKey }),
+      MeetingStorageDeletionError,
+    );
+    const meeting = await db.query.meetings.findFirst({ where: eq(schema.meetings.id, mId) });
+    const segments = await db.query.transcriptSegments.findMany({
+      where: eq(schema.transcriptSegments.meetingId, mId),
+    });
+    const jobs = await db.query.processingJobs.findMany({
+      where: eq(schema.processingJobs.meetingId, mId),
+    });
+    assert.ok(meeting, "meeting must remain retryable");
+    assert.equal(segments.length, 1, "text must not be purged when audio deletion fails");
+    assert.deepEqual(
+      jobs.map((job) => job.status).sort(),
+      ["pending", "running"],
+      "storage failure must not strand active jobs as cancelled",
+    );
+    assert.equal(store.has(audioKey), true);
+  } finally {
+    await cleanup(mId, user.id);
+  }
 });
 
 test("delete: cancels queued and running jobs, preserves completed", async () => {
