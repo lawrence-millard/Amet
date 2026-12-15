@@ -3,8 +3,9 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { writeFile, access, constants } from "node:fs/promises";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 import type { StorageService } from "./types";
 
 const UPLOAD_EXPIRY_SECONDS = 300; // 5 minutes
@@ -33,6 +34,20 @@ let _client: S3Client | null = null;
 function client(): S3Client {
   if (!_client) _client = createS3Client();
   return _client;
+}
+
+/**
+ * Local dev keeps an object mirror under .local-s3 (docker compose + MinIO, or
+ * the filesystem fallback). Serverless deployments have a read-only working
+ * directory and must never assume such a mirror exists, so the checks are
+ * skipped there: R2 is the only source of truth.
+ */
+function hasLocalMirror(): boolean {
+  return !process.env.VERCEL && process.env.NODE_ENV !== "production";
+}
+
+function localMirrorPath(key: string): string {
+  return join(process.cwd(), ".local-s3", bucket(), key);
 }
 
 function bucket(): string {
@@ -77,8 +92,8 @@ export class R2StorageService implements StorageService {
       const length = response.ContentLength;
       // If the S3-compatible server (e.g. local dev) returns no Content-Length,
       // try the filesystem fallback rather than reporting zero.
-      if (length == null || length === 0) {
-        const localPath = join(process.cwd(), ".local-s3", bucket(), key);
+      if ((length == null || length === 0) && hasLocalMirror()) {
+        const localPath = localMirrorPath(key);
         try {
           const { stat } = await import("node:fs/promises");
           const s = await stat(localPath);
@@ -89,14 +104,15 @@ export class R2StorageService implements StorageService {
         }
       }
       return {
-        contentLength: length,
+        contentLength: length ?? 0,
         contentType: response.ContentType ?? "application/octet-stream",
       };
     } catch (err: unknown) {
       const code = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
       if (code === 404 || code === 403) return null;
+      if (!hasLocalMirror()) throw err;
       // For local S3, fall back to filesystem check
-      const localPath = join(process.cwd(), ".local-s3", bucket(), key);
+      const localPath = localMirrorPath(key);
       try {
         const { stat } = await import("node:fs/promises");
         const s = await stat(localPath);
@@ -110,13 +126,15 @@ export class R2StorageService implements StorageService {
   async downloadToTempFile(key: string): Promise<string> {
     // Try local-S3 path first (local dev avoids network round-trip)
     const bucketName = bucket();
-    const localPath = join(process.cwd(), ".local-s3", bucketName, key);
 
-    try {
-      await access(localPath, constants.R_OK);
-      return localPath;
-    } catch {
-      // Not local — download from S3
+    if (hasLocalMirror()) {
+      const localPath = localMirrorPath(key);
+      try {
+        await access(localPath, constants.R_OK);
+        return localPath;
+      } catch {
+        // Not local — download from S3
+      }
     }
 
     // Download via the S3 client
@@ -134,7 +152,11 @@ export class R2StorageService implements StorageService {
     }
     const buf = Buffer.concat(chunks);
 
-    const tmpPath = join(tmpdir(), `amet-audio-${Date.now()}.wav`);
+    // /tmp is the one writable path in a serverless function, and it lasts only
+    // for this invocation. Keep the original extension: the transcriber picks
+    // the format from it.
+    const extension = extname(key).toLowerCase() || ".wav";
+    const tmpPath = join(tmpdir(), `amet-audio-${randomUUID()}${extension}`);
     await writeFile(tmpPath, buf);
     return tmpPath;
   }

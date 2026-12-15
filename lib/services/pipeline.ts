@@ -225,6 +225,8 @@ async function downloadAudioForTranscription(key: string): Promise<string> {
   try {
     return await storage().downloadToTempFile(key);
   } catch {
+    // A local mirror may still resolve the key. A transcriber that cannot read
+    // the path fails with its own message, which keeps the job retryable.
     return key;
   }
 }
