@@ -22,31 +22,31 @@ export class FakeTranscriptionService implements TranscriptionService {
       durationSeconds: 45,
       segments: [
         {
-          speakerLabel: "A",
+          speakerLabel: "Speaker 1",
           startTimeSeconds: 0,
           endTimeSeconds: 8,
           text: "Alright, let's get started. We need to finalize the Q4 roadmap.",
         },
         {
-          speakerLabel: "B",
+          speakerLabel: "Speaker 2",
           startTimeSeconds: 8.5,
           endTimeSeconds: 18,
           text: "Agreed. My proposal is we focus on the data pipeline first, then the reporting dashboard.",
         },
         {
-          speakerLabel: "A",
+          speakerLabel: "Speaker 1",
           startTimeSeconds: 19,
           endTimeSeconds: 30,
           text: "That makes sense. Can you own the pipeline piece? I'll take the dashboard.",
         },
         {
-          speakerLabel: "B",
+          speakerLabel: "Speaker 2",
           startTimeSeconds: 31,
           endTimeSeconds: 38,
           text: "Works for me. Let's sync on Friday to review progress.",
         },
         {
-          speakerLabel: "A",
+          speakerLabel: "Speaker 1",
           startTimeSeconds: 39,
           endTimeSeconds: 45,
           text: "Great. I'll send calendar invites. Action items: B owns data pipeline, I own dashboard.",

@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { checkUserRateLimit } from "@/lib/api-rate-limit";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 export async function GET(
@@ -15,6 +16,9 @@ export async function GET(
 ) {
   const { dbId } = await requireUser();
   const { id } = await params;
+
+  const limited = checkUserRateLimit(dbId, "export");
+  if (limited) return limited;
 
   const meeting = await db.query.meetings.findFirst({
     where: and(

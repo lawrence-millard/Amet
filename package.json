@@ -14,7 +14,9 @@
     "test:auth": "node --test tests/auth.test.mjs",
     "test:pipeline": "npx tsx --test tests/pipeline.test.ts",
     "test:phase2c": "npx tsx --test tests/phase2c.test.ts",
-    "test:all": "npx tsx --test tests/pipeline.test.ts tests/phase2c.test.ts && node --test tests/waitlist.test.mjs tests/client-key.test.mjs"
+    "test:diarisation": "npx tsx --test tests/diarisation.test.ts",
+    "test:ratelimit": "npx tsx --test tests/ratelimit.test.ts",
+    "test:all": "npx tsx --test tests/pipeline.test.ts tests/phase2c.test.ts tests/diarisation.test.ts tests/ratelimit.test.ts && node --test tests/waitlist.test.mjs tests/client-key.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
