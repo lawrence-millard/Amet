@@ -2,21 +2,35 @@ import { Show, SignInButton, UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { MobileNav } from "@/components/MobileNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 
-function AuthControls() {
+function AuthControls({ mobile = false }: { mobile?: boolean }) {
   return (
     <>
       <Show when="signed-out">
-        <SignInButton mode="modal">
-          <button className="hidden rounded-md px-3 py-2 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink sm:inline-flex sm:h-9 sm:items-center cursor-pointer">
+        {mobile ? (
+          <Link
+            href="/sign-in"
+            className="flex min-h-11 w-full items-center rounded-md px-3 py-2.5 text-ui font-medium text-ink-2 no-underline transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink"
+          >
             Sign in
-          </button>
-        </SignInButton>
+          </Link>
+        ) : (
+          <SignInButton mode="modal">
+            <button className="inline-flex h-9 cursor-pointer items-center rounded-md px-3 py-2 text-ui font-medium text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink">
+              Sign in
+            </button>
+          </SignInButton>
+        )}
         <WaitlistCtaLink
-          source="header"
-          className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px"
+          source={mobile ? "mobile-menu" : "header"}
+          className={
+            mobile
+              ? "inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 py-2.5 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px"
+              : "inline-flex h-9 items-center rounded-md bg-accent px-4 text-ui font-medium text-accent-on no-underline transition-colors duration-150 ease-out-soft hover:bg-accent-strong active:translate-y-px"
+          }
         >
           Join the waitlist
         </WaitlistCtaLink>
@@ -66,10 +80,17 @@ export function SiteHeader() {
           </Link>
         </nav>
         <div className="flex items-center gap-2">
-          <Suspense fallback={<span className="h-8 w-8" aria-hidden="true" />}>
-            <AuthControls />
-          </Suspense>
+          <div className="hidden items-center gap-2 sm:flex">
+            <Suspense fallback={<span className="h-8 w-8" aria-hidden="true" />}>
+              <AuthControls />
+            </Suspense>
+          </div>
           <ThemeToggle />
+          <MobileNav>
+            <Suspense fallback={<span className="block h-11" aria-hidden="true" />}>
+              <AuthControls mobile />
+            </Suspense>
+          </MobileNav>
         </div>
       </div>
     </header>
