@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
+import { LegalShell } from "@/components/LegalShell";
 import { baseOpenGraph } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -12,6 +11,22 @@ export const metadata: Metadata = {
   openGraph: { ...baseOpenGraph, url: "/privacy" },
 };
 
+const sectionTitles = [
+  "What Amet stores",
+  "Where your data lives",
+  "Your recordings",
+  "Pasted transcripts",
+  "Who processes your data",
+  "Deleting a meeting",
+  "Deleting your account",
+  "The waitlist",
+  "What comes next",
+];
+
+function sectionId(title: string) {
+  return title.toLowerCase().replaceAll(" ", "-");
+}
+
 function Section({
   title,
   children,
@@ -20,36 +35,33 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10">
-      <h2 className="text-h3 font-semibold text-foreground">{title}</h2>
-      <div className="mt-3 space-y-3">{children}</div>
+    <section id={sectionId(title)} className="scroll-mt-28 border-b border-border py-8 first:pt-0 last:border-b-0">
+      <h2 className="font-heading text-h2 text-foreground">{title}</h2>
+      <div className="mt-4 space-y-4">{children}</div>
     </section>
   );
 }
 
 export default function PrivacyPage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <main className="flex-1">
-        <div
-          role="note"
-          className="border-b border-warning/32 bg-warning/10 px-6 py-3 text-center text-ui-sm font-semibold text-warning-foreground"
-        >
+    <LegalShell
+      title={<>Privacy &amp; data retention</>}
+      notice={
+        <>
           Amet is in development — the formal privacy policy will be published
           with the first release, before any real recordings are collected.
-        </div>
-        <article className="mx-auto max-w-2xl px-6 py-16">
-          <h1 className="text-h1 font-semibold tracking-tight text-foreground">
-            Privacy &amp; data retention
-          </h1>
-          <p className="mt-6 text-body leading-relaxed text-muted-foreground">
-            This page describes, in plain terms, what Amet stores, where it
-            lives, who processes it, and exactly what happens when you delete a
-            meeting or your account. Every statement here describes how the
-            product works today, not what we intend it to do.
-          </p>
-
+        </>
+      }
+      description={
+        <>
+          This page describes, in plain terms, what Amet stores, where it
+          lives, who processes it, and exactly what happens when you delete a
+          meeting or your account. Every statement here describes how the
+          product works today, not what we intend it to do.
+        </>
+      }
+      sections={sectionTitles.map((title) => ({ id: sectionId(title), title }))}
+    >
           <Section title="What Amet stores">
             <p className="text-body leading-relaxed text-muted-foreground">
               Amet never joins your calls or records anything on its own. When
@@ -184,9 +196,6 @@ export default function PrivacyPage() {
               and we will take care of it.
             </p>
           </Section>
-        </article>
-      </main>
-      <SiteFooter />
-    </div>
+    </LegalShell>
   );
 }
