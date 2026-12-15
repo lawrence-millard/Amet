@@ -40,23 +40,7 @@ export async function DELETE() {
 
   const meetingIds = allMeetings.map((m) => m.id);
 
-  // 2. Cancel every running or pending job for the user's meetings.
-  //    This prevents workers from inserting new child rows while we purge.
-  if (meetingIds.length > 0) {
-    for (const mid of meetingIds) {
-      await db
-        .update(schema.processingJobs)
-        .set({
-          status: "cancelled",
-          lastError: "Account deleted",
-          completedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.processingJobs.meetingId, mid));
-    }
-  }
-
-  // 3. Delete all storage objects before purging database rows.
+  // 2. Delete all storage objects before touching any database state.
   //    If any deletion fails, abort here — the meeting rows still hold the
   //    keys so a retry can find them. Never remove the key reference before
   //    confirming the object is gone.
@@ -77,6 +61,24 @@ export async function DELETE() {
       ok: false,
       error: `Could not delete ${failedKeys.length} recording(s) from storage. Your account data has not been purged. Please try again.`,
     }, { status: 502 });
+  }
+
+  // 3. Cancel only pending and running jobs for the user's meetings.
+  //    This prevents workers from inserting new child rows while we purge.
+  //    Completed and already-failed jobs are left untouched so job history
+  //    survives if the purge is aborted above.
+  if (meetingIds.length > 0) {
+    for (const mid of meetingIds) {
+      await db
+        .update(schema.processingJobs)
+        .set({
+          status: "cancelled",
+          lastError: "Account deleted",
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.processingJobs.meetingId, mid));
+    }
   }
 
   // 4. Purge all child rows for all user meetings
