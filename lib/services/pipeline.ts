@@ -1,6 +1,7 @@
 // ─── Processing pipeline — orchestrates transcription, summary, action items ──
 
 import { eq, and, sql } from "drizzle-orm";
+import { unlink } from "node:fs/promises";
 import { db, schema } from "@/db";
 import { storage, transcription, ai, uploadLimitBytes } from "./index";
 import { AudioTooLargeError } from "./transcription.groq";
@@ -250,16 +251,16 @@ export async function processNextJob(
 }
 
 /** Download audio from storage to a local temp file for Whisper. */
-async function downloadAudioForTranscription(key: string): Promise<string> {
+async function downloadAudioForTranscription(key: string) {
   if (process.env.FAKE_SERVICES === "true") {
-    return key;
+    return { path: key, temporary: false };
   }
   try {
-    return await storage().downloadToTempFile(key);
+    return { path: await storage().downloadToTempFile(key), temporary: true };
   } catch {
     // A local mirror may still resolve the key. A transcriber that cannot read
     // the path fails with its own message, which keeps the job retryable.
-    return key;
+    return { path: key, temporary: false };
   }
 }
 
@@ -300,74 +301,104 @@ async function processTranscription(meetingId: string, jobId: string) {
     throw new AudioTooLargeError(meeting.audioSizeBytes, limitBytes);
   }
 
-  const localPath = await downloadAudioForTranscription(audioKey);
-
-  await guardActive(meetingId, jobId);
-
-  const externalId = await transcription().submit(
-    localPath,
-    meeting.language ?? "en",
-  );
-
-  await guardActive(meetingId, jobId);
-
-  // Wait for completion
-  let result = null;
-  result = await transcription().poll(externalId);
-  if (!result) {
-    for (let i = 0; i < 60; i++) {
-      await guardActive(meetingId, jobId);
-      await new Promise((r) => setTimeout(r, 2000));
-      result = await transcription().poll(externalId);
-      if (result) break;
+  // Duration is written only after every segment is stored. Together with a
+  // saved segment it is the durable checkpoint that lets a requeued completion
+  // retry skip transcription and repeat only the idempotent storage deletion.
+  if (meeting.audioDurationSeconds !== null) {
+    const savedSegment = await db.query.transcriptSegments.findFirst({
+      where: (s, { eq }) => eq(s.meetingId, meetingId),
+    });
+    if (savedSegment) {
+      if (audioKey) await storage().delete(audioKey);
+      return;
     }
   }
 
-  if (!result) throw new Error("Transcription timed out");
+  const audio = await downloadAudioForTranscription(audioKey);
 
-  await guardActive(meetingId, jobId);
-
-  // Delete existing segments and store new ones (idempotent)
-  await db
-    .delete(schema.transcriptSegments)
-    .where(eq(schema.transcriptSegments.meetingId, meetingId));
-
-  await guardActive(meetingId, jobId);
-
-  let idx = 0;
-  for (const seg of result.segments) {
+  try {
     await guardActive(meetingId, jobId);
-    try {
-      await db.insert(schema.transcriptSegments).values({
-        meetingId,
-        segmentIndex: idx++,
-        speakerLabel: seg.speakerLabel,
-        startTimeSeconds: seg.startTimeSeconds,
-        endTimeSeconds: seg.endTimeSeconds,
-        text: seg.text,
-      });
-    } catch (err: unknown) {
-      // Unique violation on retry: skip duplicate segment
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes("unique") || msg.includes("duplicate")) {
-        idx++;
-        continue;
+
+    const externalId = await transcription().submit(
+      audio.path,
+      meeting.language ?? "en",
+    );
+
+    await guardActive(meetingId, jobId);
+
+    // Wait for completion
+    let result = null;
+    result = await transcription().poll(externalId);
+    if (!result) {
+      for (let i = 0; i < 60; i++) {
+        await guardActive(meetingId, jobId);
+        await new Promise((r) => setTimeout(r, 2000));
+        result = await transcription().poll(externalId);
+        if (result) break;
       }
-      throw err;
+    }
+
+    if (!result) throw new Error("Transcription timed out");
+
+    await guardActive(meetingId, jobId);
+
+    // Delete existing segments and store new ones (idempotent)
+    await db
+      .delete(schema.transcriptSegments)
+      .where(eq(schema.transcriptSegments.meetingId, meetingId));
+
+    await guardActive(meetingId, jobId);
+
+    let idx = 0;
+    for (const seg of result.segments) {
+      await guardActive(meetingId, jobId);
+      try {
+        await db.insert(schema.transcriptSegments).values({
+          meetingId,
+          segmentIndex: idx++,
+          speakerLabel: seg.speakerLabel,
+          startTimeSeconds: seg.startTimeSeconds,
+          endTimeSeconds: seg.endTimeSeconds,
+          text: seg.text,
+        });
+      } catch (err: unknown) {
+        // Unique violation on retry: skip duplicate segment
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("unique") || msg.includes("duplicate")) {
+          idx++;
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    await guardActive(meetingId, jobId);
+
+    await db
+      .update(schema.meetings)
+      .set({
+        audioDurationSeconds: result.durationSeconds,
+        language: result.language,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.meetings.id, meetingId));
+
+    if (audioKey) {
+      // A storage failure keeps the job retryable and leaves the source available.
+      await storage().delete(audioKey);
+    }
+  } finally {
+    if (audio.temporary) {
+      try {
+        await unlink(audio.path);
+      } catch (error) {
+        console.error(
+          "[transcription] Could not remove temporary audio:",
+          error instanceof Error ? error.message : String(error),
+        );
+      }
     }
   }
-
-  await guardActive(meetingId, jobId);
-
-  // Update meeting duration
-  await db
-    .update(schema.meetings)
-    .set({
-      audioDurationSeconds: result.durationSeconds,
-      language: result.language,
-      updatedAt: new Date(),
-    })
-    .where(eq(schema.meetings.id, meetingId));
 }
 
 async function processSummary(meetingId: string, jobId: string) {
@@ -419,6 +450,14 @@ async function processSummary(meetingId: string, jobId: string) {
       generatedAt: new Date(),
     });
   }
+
+  await guardActive(meetingId, jobId);
+
+  // Replace existing action items so a retried or repeated summary job
+  // doesn't duplicate them
+  await db
+    .delete(schema.actionItems)
+    .where(eq(schema.actionItems.meetingId, meetingId));
 
   await guardActive(meetingId, jobId);
 

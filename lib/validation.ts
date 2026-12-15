@@ -1,6 +1,9 @@
 export const MAX_EMAIL_LENGTH = 254;
 export const MAX_NAME_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 50;
+export const MAX_QUESTION_LENGTH = 2_000;
+export const MAX_CUSTOM_HEADINGS = 10;
+export const MAX_CUSTOM_HEADING_LENGTH = 100;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -36,6 +39,90 @@ export function parseName(raw: unknown): ParsedName {
     };
   }
   return { ok: true, name };
+}
+
+export type ParsedQuestion =
+  | { ok: true; question: string }
+  | { ok: false; error: string };
+
+export function parseQuestion(raw: unknown): ParsedQuestion {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { ok: false, error: "Question is required." };
+  }
+  const question = raw.trim();
+  if (question.length > MAX_QUESTION_LENGTH) {
+    return {
+      ok: false,
+      error: `Question must be ${MAX_QUESTION_LENGTH} characters or fewer.`,
+    };
+  }
+  return { ok: true, question };
+}
+
+export type ParsedCustomHeadings =
+  | { ok: true; headings: string[] | undefined }
+  | { ok: false; error: string };
+
+export function parseCustomHeadings(raw: unknown): ParsedCustomHeadings {
+  if (raw === undefined) return { ok: true, headings: undefined };
+  if (!Array.isArray(raw) || raw.length > MAX_CUSTOM_HEADINGS) {
+    return {
+      ok: false,
+      error: `Headings must be an array of at most ${MAX_CUSTOM_HEADINGS} strings.`,
+    };
+  }
+
+  const headings: string[] = [];
+  for (const value of raw) {
+    if (typeof value !== "string" || !value.trim()) {
+      return { ok: false, error: "Each heading must be a non-empty string." };
+    }
+    const heading = value.trim();
+    if (heading.length > MAX_CUSTOM_HEADING_LENGTH) {
+      return {
+        ok: false,
+        error: `Each heading must be ${MAX_CUSTOM_HEADING_LENGTH} characters or fewer.`,
+      };
+    }
+    headings.push(heading);
+  }
+  return { ok: true, headings };
+}
+
+// Funnel events the landing page records. The fixed list keeps the
+// landing_events table to known names, so a typo'd or malicious event from a
+// client is dropped instead of polluting the funnel. Client-side beacons may
+// only report the observation events; submits, successes, and errors are
+// counted server-side by the waitlist route, which cannot be skipped.
+const CLIENT_EVENTS = [
+  "waitlist_view",
+  "waitlist_engage",
+  "waitlist_cta_click",
+] as const;
+
+const SERVER_EVENTS = [
+  "waitlist_submit",
+  "waitlist_success",
+  "waitlist_error",
+] as const;
+
+const LANDING_EVENTS = [...CLIENT_EVENTS, ...SERVER_EVENTS] as const;
+
+export type LandingEvent = (typeof LANDING_EVENTS)[number];
+
+export function normalizeClientEvent(raw: unknown): LandingEvent | null {
+  const event = normalizeEvent(raw);
+  return event && (CLIENT_EVENTS as readonly string[]).includes(event)
+    ? event
+    : null;
+}
+
+export function normalizeEvent(raw: unknown): LandingEvent | null {
+  if (typeof raw !== "string") return null;
+  const event = raw.trim().toLowerCase();
+  return (LANDING_EVENTS as readonly string[]).includes(event)
+    ? (event as LandingEvent)
+    : null;
 }
 
 export function normalizeSource(raw: unknown): string {

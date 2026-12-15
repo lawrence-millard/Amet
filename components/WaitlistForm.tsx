@@ -1,6 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { trackLandingEvent } from "@/lib/track-landing-event";
 
 type Status =
   | { state: "idle" }
@@ -15,6 +17,17 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
   const emailId = useId();
   const nameId = useId();
   const [status, setStatus] = useState<Status>({ state: "idle" });
+  const trackedEngage = useRef(false);
+
+  useEffect(() => {
+    trackLandingEvent("waitlist_view", source);
+  }, [source]);
+
+  function trackEngage() {
+    if (trackedEngage.current) return;
+    trackedEngage.current = true;
+    trackLandingEvent("waitlist_engage", source);
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,6 +106,8 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             required
             maxLength={254}
             placeholder="you@company.com"
+            onFocus={trackEngage}
+            onInput={trackEngage}
             className={`mt-2 ${inputClass}`}
           />
         </div>
@@ -110,6 +125,8 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             autoComplete="name"
             maxLength={100}
             placeholder="Alex"
+            onFocus={trackEngage}
+            onInput={trackEngage}
             className={`mt-2 ${inputClass}`}
           />
         </div>

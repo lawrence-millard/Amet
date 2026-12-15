@@ -91,6 +91,16 @@ export default function MeetingDetailPage() {
     citations: Array<{ segmentId: string; textSnippet: string }>;
   } | null>(null);
   const [askError, setAskError] = useState<string | null>(null);
+  const [highlightedSegment, setHighlightedSegment] = useState<string | null>(
+    null,
+  );
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Action item edit state
+  const [editingActionId, setEditingActionId] = useState<string | null>(null);
+  const [editDescription, setEditDescription] = useState("");
+  const [editOwner, setEditOwner] = useState("");
+  const [savingAction, setSavingAction] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -102,6 +112,7 @@ export default function MeetingDetailPage() {
       }
       const json = await res.json();
       setData(json);
+      setError(null);
     } catch {
       setError("Failed to load meeting.");
     } finally {
@@ -145,6 +156,34 @@ export default function MeetingDetailPage() {
     } catch {
       // ignore
     }
+  };
+
+  const startEditAction = (action: MeetingData["actions"][number]) => {
+    setEditingActionId(action.id);
+    setEditDescription(action.description);
+    setEditOwner(action.ownerHint ?? "");
+  };
+
+  const handleSaveAction = async (actionId: string) => {
+    if (!editDescription.trim()) return;
+    setSavingAction(true);
+    try {
+      const res = await fetch(`/api/meetings/${id}/actions/${actionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: editDescription.trim(),
+          ownerHint: editOwner.trim(),
+        }),
+      });
+      if (res.ok) {
+        setEditingActionId(null);
+        fetchData();
+      }
+    } catch {
+      // ignore
+    }
+    setSavingAction(false);
   };
 
   const handleDelete = async () => {
@@ -198,13 +237,53 @@ export default function MeetingDetailPage() {
     }
   };
 
-  const scrollToSegment = (segmentId: string) => {
-    setTab("transcript");
-    setTimeout(() => {
-      const el = document.getElementById(`seg-${segmentId}`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 100);
-  };
+  // The transcript panel only mounts for completed or failed meetings, so a
+  // deep link into a still-processing meeting is kept here until polling
+  // renders the panel and the jump can land.
+  const [pendingSegment, setPendingSegment] = useState<string | null>(null);
+  const highlightedRef = useRef<string | null>(null);
+
+  const tryJump = useCallback((segmentId: string): boolean => {
+    const el = document.getElementById(`seg-${segmentId}`);
+    if (!el) return false;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (highlightedRef.current !== segmentId) {
+      setHighlightedSegment(segmentId);
+      highlightedRef.current = segmentId;
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+      highlightTimer.current = setTimeout(() => {
+        setHighlightedSegment(null);
+        highlightedRef.current = null;
+      }, 3000);
+    }
+    return true;
+  }, []);
+
+  const jumpToSegment = useCallback(
+    (segmentId: string) => {
+      setTab("transcript");
+      setPendingSegment(segmentId);
+    },
+    [],
+  );
+
+  // Consumes the pending jump once the transcript panel is on screen; polling
+  // updates re-run this until the panel mounts for a processing meeting.
+  useEffect(() => {
+    if (!pendingSegment) return;
+    if (tryJump(pendingSegment)) setPendingSegment(null);
+  }, [pendingSegment, data, tryJump]);
+
+  // Deep link from search results: /app/meetings/:id?segment=:segmentId
+  useEffect(() => {
+    if (!data) return;
+    const segmentId = new URLSearchParams(window.location.search).get(
+      "segment",
+    );
+    if (!segmentId) return;
+    jumpToSegment(segmentId);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [data, jumpToSegment]);
 
   const activateTab = (next: Tab) => {
     setTab(next);
@@ -584,7 +663,9 @@ export default function MeetingDetailPage() {
                         <div
                           key={seg.id}
                           id={`seg-${seg.id}`}
-                          className="flex gap-3 py-5 first:pt-0 last:pb-0 sm:gap-4"
+                          className={`-mx-3 flex gap-3 rounded-md px-3 py-5 transition-colors duration-300 first:pt-0 last:pb-0 sm:gap-4 ${
+                            highlightedSegment === seg.id ? "bg-accent-soft" : ""
+                          }`}
                         >
                           <span className="mt-1 w-11 shrink-0 text-meta tabular-nums text-ink-3">
                             {formatTime(seg.startTimeSeconds)}
@@ -629,51 +710,100 @@ export default function MeetingDetailPage() {
                     <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
                       {actions.map((a) => (
                         <li key={a.id} className="flex items-start gap-3 px-5 py-4">
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={a.done}
-                            aria-label={a.done ? "Mark as not done" : "Mark as done"}
-                            onClick={() => handleToggleAction(a.id, a.done)}
-                            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
-                              a.done
-                                ? "border-accent bg-accent"
-                                : "border-line-strong bg-surface hover:border-accent/60"
-                            }`}
-                          >
-                            {a.done && (
-                              <svg
-                                width="11"
-                                height="11"
-                                viewBox="0 0 12 12"
-                                fill="none"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  d="M2.5 6l2.5 2.5L9.5 3.5"
-                                  stroke="currentColor"
-                                  strokeWidth="1.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  className="text-accent-on"
-                                />
-                              </svg>
-                            )}
-                          </button>
-                          <div className="min-w-0">
-                            <p
-                              className={`text-ui ${
-                                a.done ? "text-ink-3 line-through" : "text-ink"
+                          {editingActionId !== a.id && (
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={a.done}
+                              aria-label={a.done ? "Mark as not done" : "Mark as done"}
+                              onClick={() => handleToggleAction(a.id, a.done)}
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border transition-colors duration-150 ease-out-soft cursor-pointer ${
+                                a.done
+                                  ? "border-accent bg-accent"
+                                  : "border-line-strong bg-surface hover:border-accent/60"
                               }`}
                             >
-                              {a.description}
-                            </p>
-                            {a.ownerHint && (
-                              <p className="mt-1 text-meta text-ink-3">
-                                Suggested owner: {a.ownerHint}
+                              {a.done && (
+                                <svg
+                                  width="11"
+                                  height="11"
+                                  viewBox="0 0 12 12"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="M2.5 6l2.5 2.5L9.5 3.5"
+                                    stroke="currentColor"
+                                    strokeWidth="1.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="text-accent-on"
+                                  />
+                                </svg>
+                              )}
+                            </button>
+                          )}
+                          {editingActionId === a.id ? (
+                            <div className="min-w-0 flex-1">
+                              <input
+                                type="text"
+                                value={editDescription}
+                                onChange={(e) => setEditDescription(e.target.value)}
+                                aria-label="Action item description"
+                                className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ui text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                              />
+                              <input
+                                type="text"
+                                value={editOwner}
+                                onChange={(e) => setEditOwner(e.target.value)}
+                                placeholder="Owner (optional)"
+                                aria-label="Action item owner"
+                                className="mt-2 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-ui-sm text-ink placeholder:text-ink-3 transition-colors duration-150 ease-out-soft hover:border-ink-3/50 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/15"
+                              />
+                              <div className="mt-2 flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveAction(a.id)}
+                                  disabled={savingAction || !editDescription.trim()}
+                                  className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-ui-sm font-medium text-accent-on transition-colors duration-150 ease-out-soft hover:bg-accent-strong disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingActionId(null)}
+                                  className="inline-flex h-8 items-center rounded-md border border-line-strong px-3 text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`text-ui ${
+                                  a.done ? "text-ink-3 line-through" : "text-ink"
+                                }`}
+                              >
+                                {a.description}
                               </p>
-                            )}
-                          </div>
+                              {a.ownerHint && (
+                                <p className="mt-1 text-meta text-ink-3">
+                                  Suggested owner: {a.ownerHint}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          {editingActionId !== a.id && (
+                            <button
+                              type="button"
+                              onClick={() => startEditAction(a)}
+                              aria-label={`Edit action item: ${a.description}`}
+                              className="mt-0.5 shrink-0 rounded-md px-2 py-1 text-meta text-ink-3 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -751,35 +881,45 @@ export default function MeetingDetailPage() {
                           Citations
                         </h3>
                         <ul className="mt-2 space-y-2">
-                          {askResult.citations.map((c, i) => (
-                            <li key={i}>
-                              <button
-                                type="button"
-                                onClick={() => scrollToSegment(c.segmentId)}
-                                className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer w-full"
-                              >
-                                <svg
-                                  className="mt-0.5 shrink-0 text-accent"
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 14 14"
-                                  fill="none"
-                                  aria-hidden="true"
+                          {askResult.citations.map((c, i) => {
+                            const cited = transcript.find(
+                              (s) => s.id === c.segmentId,
+                            );
+                            return (
+                              <li key={i}>
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToSegment(c.segmentId)}
+                                  className="flex items-start gap-2 rounded-md px-3 py-2 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 cursor-pointer w-full"
                                 >
-                                  <path
-                                    d="M5 3.5 2 7l3 3.5M9 10.5 12 7 9 3.5"
-                                    stroke="currentColor"
-                                    strokeWidth="1.5"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  />
-                                </svg>
-                                <span className="line-clamp-2">
-                                  &ldquo;{c.textSnippet}&rdquo;
-                                </span>
-                              </button>
-                            </li>
-                          ))}
+                                  {cited && (
+                                    <span className="mt-0.5 shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-meta font-medium tabular-nums text-ink-2">
+                                      {formatTime(cited.startTimeSeconds)}
+                                    </span>
+                                  )}
+                                  <svg
+                                    className="mt-0.5 shrink-0 text-accent"
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 14 14"
+                                    fill="none"
+                                    aria-hidden="true"
+                                  >
+                                    <path
+                                      d="M5 3.5 2 7l3 3.5M9 10.5 12 7 9 3.5"
+                                      stroke="currentColor"
+                                      strokeWidth="1.5"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                  <span className="line-clamp-2">
+                                    &ldquo;{c.textSnippet}&rdquo;
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

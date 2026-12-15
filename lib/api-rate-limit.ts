@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   ask: { limit: 20, windowMs: WINDOW_MS },
   export: { limit: 10, windowMs: WINDOW_MS },
   search: { limit: 60, windowMs: WINDOW_MS },
+  summary: { limit: 10, windowMs: WINDOW_MS },
   upload: { limit: 10, windowMs: WINDOW_MS },
 } as const;
 

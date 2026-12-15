@@ -6,6 +6,8 @@ import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { completeAccountDeletion } from "./deletion";
+
 export default function SettingsPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { user } = useUser();
@@ -26,8 +28,7 @@ export default function SettingsPage() {
     try {
       const res = await fetch("/api/me", { method: "DELETE" });
       if (res.ok) {
-        await signOut();
-        router.push("/");
+        await completeAccountDeletion(signOut, () => router.push("/"));
       } else {
         const json = await res.json();
         setDeleteError(json.error ?? "Failed to delete account.");
@@ -67,9 +68,9 @@ export default function SettingsPage() {
       <section className="mt-8">
         <h2 className="text-h3 font-semibold text-ink">Account</h2>
         <div className="mt-4 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-          <div className="flex items-center justify-between px-5 py-4">
+          <div className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <span className="text-ui text-ink-2">Email</span>
-            <span className="text-ui font-medium text-ink">{email ?? "—"}</span>
+            <span className="min-w-0 break-all text-ui font-medium text-ink sm:text-right">{email ?? "—"}</span>
           </div>
         </div>
       </section>
