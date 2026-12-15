@@ -12,15 +12,32 @@ Amet is in development and not yet available.
 - Next.js 15 (App Router) with TypeScript
 - Tailwind CSS 4
 - Drizzle ORM with PostgreSQL (postgres-js driver)
+- Clerk (email + password authentication)
 
 ## Local development
 
 ```sh
 pnpm install
-cp .env.example .env.local   # set DATABASE_URL
+cp .env.example .env.local   # set DATABASE_URL and Clerk keys
 pnpm db:generate             # generate migrations from db/schema.ts
 pnpm db:migrate              # apply migrations
 pnpm dev
+```
+
+### Clerk setup
+
+The app uses [Clerk](https://clerk.com) for authentication. After copying
+`.env.example` to `.env.local`, replace the placeholder values:
+
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` — the dev instance publishable key
+- `CLERK_SECRET_KEY` — the dev instance secret key
+
+The Amet Clerk application ID is `app_3NUHzbMZtLctLZuTTYvhlGtM4V7`. To pull
+the keys into your local checkout:
+
+```sh
+npx -y clerk@latest auth login
+npx -y clerk@latest init --app app_3NUHzbMZtLctLZuTTYvhlGtM4V7
 ```
 
 A quick local database via Docker:

@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+
+/**
+ * Helper that fetches a URL and returns text and status.
+ * Follows redirects by default; pass redirect: "manual" to inspect.
+ */
+async function get(path, opts = {}) {
+  const res = await fetch(`${BASE_URL}${path}`, { redirect: "manual", ...opts });
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, text };
+}
+
+test("public routes return 200", async (t) => {
+  await t.test("GET / returns 200", async () => {
+    const { status } = await get("/");
+    assert.equal(status, 200);
+  });
+
+  await t.test("GET /privacy returns 200", async () => {
+    const { status } = await get("/privacy");
+    assert.equal(status, 200);
+  });
+
+  await t.test("GET /terms returns 200", async () => {
+    const { status } = await get("/terms");
+    assert.equal(status, 200);
+  });
+
+  await t.test("GET /sign-in returns 200", async () => {
+    const { status } = await get("/sign-in");
+    assert.equal(status, 200);
+  });
+
+  await t.test("GET /sign-up returns 200", async () => {
+    const { status } = await get("/sign-up");
+    assert.equal(status, 200);
+  });
+});
+
+test("/app redirects unauthenticated users to sign-in", async () => {
+  const { status, text } = await get("/app");
+
+  // Clerk's auth.protect() triggers a Next.js RSC redirect. The initial response
+  // is 200 with either a meta refresh tag (non-JS fallback) or an RSC redirect
+  // payload that the browser's JS picks up.
+  const hasRedirect =
+    text.includes('http-equiv="refresh"') &&
+    text.includes("/sign-in");
+  const hasRscRedirect =
+    text.includes("NEXT_REDIRECT") &&
+    text.includes("/sign-in");
+
+  assert.ok(
+    hasRedirect || hasRscRedirect,
+    `Expected a redirect to /sign-in in the response. Status: ${status}. ` +
+    `Has meta refresh: ${hasRedirect}. Has RSC redirect: ${hasRscRedirect}.`,
+  );
+});
