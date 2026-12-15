@@ -8,6 +8,13 @@
 // speakers first talked, and a rerun of the same audio produces the same
 // labels.
 
+/**
+ * Cap on the number of segments fed to the O(n²) clustering step. Longer
+ * transcripts are clustered on every k-th segment and the rest inherit the
+ * previous clustered label, so memory stays bounded inside the web process.
+ */
+export const MAX_CLUSTERED_SEGMENTS = 800;
+
 /** Cosine distance below which two voices are treated as the same speaker. */
 export const DEFAULT_SPEAKER_DISTANCE_THRESHOLD = 0.35;
 
@@ -53,7 +60,7 @@ export function assignSpeakerLabels(
   // Nothing to compare: a single voice, or the embedder returned nothing.
   if (vectors.length === 0) return embeddings.map(() => "Speaker 1");
 
-  const clusterOf = clusterVectors(vectors, threshold);
+  const clusterOf = clusterWithStride(vectors, threshold);
 
   const labelByCluster = new Map<number, string>();
   const clusterForSegment: Array<string | null> = embeddings.map(() => null);
@@ -78,6 +85,40 @@ export function assignSpeakerLabels(
   }
 
   return labels;
+}
+
+/**
+ * Cluster in bounded memory: when there are more vectors than
+ * MAX_CLUSTERED_SEGMENTS, cluster every k-th vector and give the skipped
+ * vectors the cluster of the previous clustered segment. Speakers rarely
+ * change inside a single skipped window.
+ */
+export function clusterWithStride(
+  vectors: number[][],
+  threshold: number,
+): number[] {
+  const stride = Math.max(1, Math.ceil(vectors.length / MAX_CLUSTERED_SEGMENTS));
+  if (stride === 1) return clusterVectors(vectors, threshold);
+
+  const sampled: number[] = [];
+  for (let i = 0; i < vectors.length; i += stride) sampled.push(i);
+
+  const sampledClusters = clusterVectors(
+    sampled.map((i) => vectors[i]),
+    threshold,
+  );
+
+  const clusterOf = new Array<number>(vectors.length).fill(0);
+  let previous = sampledClusters[0] ?? 0;
+  let next = 0;
+  for (let i = 0; i < vectors.length; i++) {
+    if (next < sampled.length && sampled[next] === i) {
+      previous = sampledClusters[next];
+      next += 1;
+    }
+    clusterOf[i] = previous;
+  }
+  return clusterOf;
 }
 
 /**

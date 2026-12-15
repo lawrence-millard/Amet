@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  MAX_CLUSTERED_SEGMENTS,
   assignSpeakerLabels,
   clusterVectors,
   cosineDistance,
@@ -136,6 +137,30 @@ test("segments without an embedding inherit the nearest label", () => {
     "Speaker 2",
     "Speaker 2",
   ]);
+});
+
+test("very long transcripts are clustered with bounded work", () => {
+  const alice = unitVector(13);
+  const bob = unitVector(14);
+  // Two hours of speech is well past MAX_CLUSTERED_SEGMENTS, in blocks of
+  // consecutive turns per speaker.
+  const embeddings: number[][] = [];
+  for (let block = 0; block < 400; block++) {
+    const base = block % 2 === 0 ? alice : bob;
+    for (let line = 0; line < 15; line++) {
+      embeddings.push(voice(base, 200 + block * 7 + line, 0.08));
+    }
+  }
+  assert.ok(embeddings.length > MAX_CLUSTERED_SEGMENTS * 2);
+
+  const labels = assignSpeakerLabels(embeddings);
+  assert.equal(labels.length, embeddings.length);
+  assert.equal(new Set(labels).size, 2);
+  assert.equal(labels[0], "Speaker 1");
+  // Every block of 15 turns is longer than the sampling stride, so the first
+  // sampled segment of each block carries that block's speaker.
+  assert.equal(labels[16], "Speaker 2");
+  assert.equal(labels[32], "Speaker 1");
 });
 
 test("cosine distance separates unrelated vectors", () => {

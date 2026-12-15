@@ -92,7 +92,12 @@ def main() -> None:
         for offset in range(0, len(crops), batch_size):
             batch = crops[offset:offset + batch_size]
             encoded = torch.nn.utils.rnn.pad_sequence(batch, batch_first=True)
-            vectors = classifier.encode_batch(encoded)
+            # speechbrain treats a missing wav_lens as "every frame is real",
+            # which would pool the zero padding into the embedding. Pass the
+            # true crop lengths relative to the longest crop in the batch.
+            lengths = torch.tensor([crop.shape[0] for crop in batch])
+            wav_lens = lengths / lengths.max()
+            vectors = classifier.encode_batch(encoded, wav_lens=wav_lens)
             for vector in vectors.squeeze(1):
                 embeddings.append([round(float(v), 6) for v in vector.tolist()])
 
