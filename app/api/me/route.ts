@@ -71,21 +71,36 @@ export async function DELETE() {
     .set({ deletedAt: new Date() })
     .where(eq(schema.users.id, dbId));
 
-  // Delete the Clerk user. This requires the Clerk secret key to be set.
-  // If Clerk keys are not available (e.g., in tests with fakes), skip this step.
+  // Delete the Clerk user. If the request fails (network error or non-2xx),
+  // we still soft-delete locally but report the failure so the caller knows
+  // identity deletion may need a retry.
+  let clerkDeleted = false;
   if (process.env.CLERK_SECRET_KEY) {
     try {
-      await fetch(`https://api.clerk.com/v1/users/${clerkId}`, {
+      const clerkRes = await fetch(`https://api.clerk.com/v1/users/${clerkId}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}`,
         },
       });
-    } catch {
-      // Non-fatal: the local soft-delete is the authoritative action.
-      // The Clerk user can be cleaned up separately.
-      console.error(`[delete-account] Failed to delete Clerk user ${clerkId}`);
+      if (clerkRes.ok || clerkRes.status === 404) {
+        clerkDeleted = true;
+      } else {
+        console.error(`[delete-account] Clerk delete failed: ${clerkRes.status} ${await clerkRes.text().catch(() => "")}`);
+      }
+    } catch (err) {
+      console.error(`[delete-account] Clerk delete network error: ${err instanceof Error ? err.message : String(err)}`);
     }
+  } else {
+    // No Clerk key — tests/dev mode; treat as successful
+    clerkDeleted = true;
+  }
+
+  if (!clerkDeleted) {
+    return NextResponse.json({
+      ok: true,
+      warning: "Local data deleted but identity deletion may need a retry. Contact support if this persists.",
+    }, { status: 202 });
   }
 
   return NextResponse.json({ ok: true });

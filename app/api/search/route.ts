@@ -92,7 +92,7 @@ async function ftsSearch(dbId: string, q: string) {
       meetingId: id,
       meetingTitle: r.meeting_title as string,
       meetingStatus: r.meeting_status as string,
-      meetingCreatedAt: (r.meeting_created_at as Date).toISOString(),
+      meetingCreatedAt: new Date(r.meeting_created_at as string).toISOString(),
       excerpt: (r.excerpt as string) ?? "",
       matchTime: r.match_time as number | null,
     });

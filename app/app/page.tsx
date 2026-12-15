@@ -202,10 +202,9 @@ export default function DashboardPage() {
                         <StatusBadge status={r.meetingStatus} />
                       </div>
                       {r.excerpt && (
-                        <p
-                          className="mt-1.5 text-ui-sm leading-relaxed text-ink-2 line-clamp-2"
-                          dangerouslySetInnerHTML={{ __html: r.excerpt }}
-                        />
+                        <p className="mt-1.5 text-ui-sm leading-relaxed text-ink-2 line-clamp-2">
+                          {sanitizeExcerpt(r.excerpt)}
+                        </p>
                       )}
                     </Link>
                   </li>
@@ -315,4 +314,10 @@ function formatDuration(seconds: number): string {
   const secs = Math.floor(seconds % 60);
   if (mins === 0) return `${secs}s`;
   return `${mins}m ${secs}s`;
+}
+
+function sanitizeExcerpt(html: string): string {
+  // Strip all HTML tags — ts_headline wraps matches in <b> tags,
+  // but we render plain text to prevent injection.
+  return html.replace(/<[^>]*>/g, "");
 }

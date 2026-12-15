@@ -181,6 +181,14 @@ async function tryAskModel(
       if (!Array.isArray(parsed.citations)) {
         parsed.citations = [];
       }
+      // Validate each citation has the correct shape
+      parsed.citations = parsed.citations.filter(
+        (c: unknown) =>
+          c &&
+          typeof c === "object" &&
+          typeof (c as Record<string, unknown>).segmentId === "string" &&
+          typeof (c as Record<string, unknown>).textSnippet === "string",
+      );
       if (typeof parsed.answered !== "boolean") {
         parsed.answered = true;
       }

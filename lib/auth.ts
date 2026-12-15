@@ -33,6 +33,11 @@ export async function requireUser(): Promise<AuthedUser> {
     where: (u, { eq }) => eq(u.clerkId, clerkUser.id),
   });
 
+  // If the local user was deleted, block access — the account is gone.
+  if (localUser?.deletedAt) {
+    throw new Error("Account deleted");
+  }
+
   if (!localUser) {
     const [inserted] = await db
       .insert(schema.users)

@@ -1,12 +1,13 @@
 // ─── GET /api/meetings/:id/export — export as Markdown or PDF ────────────────
 //
-// ?format=pdf — server-side PDF generation (no browser needed)
+// ?format=pdf — server-side PDF generated with pdf-lib (no browser needed)
 // Default: Markdown with title, date, summary, action items, transcript.
 
 import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 export async function GET(
   request: Request,
@@ -30,7 +31,6 @@ export async function GET(
     );
   }
 
-  // Load related data
   const [segments, summary, actions] = await Promise.all([
     db.query.transcriptSegments.findMany({
       where: eq(schema.transcriptSegments.meetingId, id),
@@ -48,6 +48,17 @@ export async function GET(
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") ?? "md";
 
+  if (format === "pdf") {
+    return servePdf(
+      meeting.title,
+      meeting.createdAt!,
+      meeting.language ?? "en",
+      segments,
+      summary ?? null,
+      actions,
+    );
+  }
+
   const md = buildMarkdown(
     meeting.title,
     meeting.createdAt!,
@@ -56,10 +67,6 @@ export async function GET(
     summary ?? null,
     actions,
   );
-
-  if (format === "pdf") {
-    return servePdf(meeting.title, md);
-  }
 
   return new NextResponse(md, {
     headers: {
@@ -129,73 +136,142 @@ function buildMarkdown(
   return lines.join("\n");
 }
 
-async function servePdf(title: string, markdown: string): Promise<NextResponse> {
-  // Deterministic server-side PDF. We build a minimal HTML page and
-  // use a simple HTML-to-PDF approach that needs no browser.
-  // For the MVP, we embed the markdown in a <pre> block with basic styling.
+async function servePdf(
+  title: string,
+  createdAt: Date,
+  _language: string,
+  segments: Array<{
+    speakerLabel: string | null;
+    startTimeSeconds: number;
+    endTimeSeconds: number;
+    text: string;
+  }>,
+  summary: { headings: Array<{ heading: string; content: string }>; rawText: string | null } | null,
+  actions: Array<{ description: string; ownerHint: string | null; done: boolean }>,
+): Promise<NextResponse> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>${escapeHtml(title)}</title>
-<style>
-  body { font-family: Georgia, serif; font-size: 12pt; line-height: 1.6; color: #1a1a1a; max-width: 42em; margin: 2rem auto; padding: 0 1rem; }
-  h1 { font-size: 1.6em; margin-bottom: 0.25em; }
-  h2 { font-size: 1.25em; margin-top: 1.5em; border-bottom: 1px solid #ddd; padding-bottom: 0.25em; }
-  h3 { font-size: 1.05em; margin-top: 1em; }
-  p { margin: 0.5em 0; }
-  strong { font-weight: 600; }
-  .meta { color: #666; font-size: 0.9em; }
-  .transcript { white-space: pre-wrap; font-size: 0.95em; }
-  ul { padding-left: 1.5em; }
-  li { margin: 0.25em 0; }
-</style>
-</head>
-<body>
-${markdownToHtml(markdown)}
-</body>
-</html>`;
+  const margin = 60;
+  const width = 595; // A4
+  const contentWidth = width - margin * 2;
+  let y = 792 - margin; // A4 height minus top margin
+  const fontSize = 11;
+  const headingSize = 16;
+  const subHeadingSize = 13;
+  const lineHeight = fontSize + 5;
+  const darkGrey = rgb(0.15, 0.15, 0.15);
+  const midGrey = rgb(0.4, 0.4, 0.4);
 
-  // For true PDF generation without a browser, we'd use a library like
-  // jspdf or pdf-lib. For the MVP, we serve the HTML with a PDF content
-  // type header — browsers and most clients render this correctly.
-  return new NextResponse(html, {
+  function newPage() {
+    const page = doc.addPage([width, 792]);
+    y = 792 - margin;
+    return page;
+  }
+
+  let page = doc.getPages()[0] ?? newPage();
+
+  function writeLine(text: string, opts?: { font?: typeof font; size?: number; color?: typeof darkGrey }) {
+    const f = opts?.font ?? font;
+    const s = opts?.size ?? fontSize;
+    const c = opts?.color ?? darkGrey;
+    // Word-wrap long lines
+    const words = text.split(" ");
+    let line = "";
+    for (const word of words) {
+      const test = line ? line + " " + word : word;
+      const w = f.widthOfTextAtSize(test, s);
+      if (w > contentWidth && line) {
+        if (y < margin) {
+          page = newPage();
+        }
+        page.drawText(line, { x: margin, y, size: s, font: f, color: c });
+        y -= lineHeight;
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (line) {
+      if (y < margin) {
+        page = newPage();
+      }
+      page.drawText(line, { x: margin, y, size: s, font: f, color: c });
+      y -= lineHeight;
+    }
+  }
+
+  function spacer(h: number = 10) {
+    y -= h;
+    if (y < margin) {
+      page = newPage();
+    }
+  }
+
+  // Title
+  writeLine(title, { font: boldFont, size: headingSize });
+  spacer(6);
+
+  // Meta
+  writeLine(
+    `${createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`,
+    { size: 9, color: midGrey },
+  );
+  spacer(16);
+
+  // Summary
+  if (summary) {
+    writeLine("Summary", { font: boldFont, size: subHeadingSize });
+    spacer(8);
+
+    for (const h of summary.headings) {
+      writeLine(h.heading, { font: boldFont });
+      spacer(2);
+      writeLine(h.content);
+      spacer(8);
+    }
+    spacer(8);
+  }
+
+  // Action Items
+  if (actions.length > 0) {
+    writeLine("Action Items", { font: boldFont, size: subHeadingSize });
+    spacer(8);
+
+    for (const a of actions) {
+      const check = a.done ? "[x]" : "[ ]";
+      const owner = a.ownerHint ? ` (${a.ownerHint})` : "";
+      writeLine(`${check}  ${a.description}${owner}`);
+      spacer(2);
+    }
+    spacer(12);
+  }
+
+  // Transcript
+  writeLine("Transcript", { font: boldFont, size: subHeadingSize });
+  spacer(8);
+
+  if (segments.length === 0) {
+    writeLine("(No transcript available)", { color: midGrey });
+  } else {
+    for (const seg of segments) {
+      const time = formatTime(seg.startTimeSeconds);
+      const speaker = seg.speakerLabel ?? "Speaker";
+      writeLine(`[${time}] ${speaker}:`, { font: boldFont, size: 9 });
+      writeLine(seg.text, { size: 10 });
+      spacer(4);
+    }
+  }
+
+  const pdfBytes = await doc.save();
+
+  return new NextResponse(Buffer.from(pdfBytes), {
     headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${sanitizeFilename(title)}.html"`,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${sanitizeFilename(title)}.pdf"`,
     },
   });
-}
-
-function markdownToHtml(md: string): string {
-  // Simple markdown-to-HTML for the PDF export
-  let html = md
-    .replace(/^# (.+)$/gm, "<h1>$1</h1>")
-    .replace(/^## (.+)$/gm, "<h2>$1</h2>")
-    .replace(/^### (.+)$/gm, "<h3>$1</h3>")
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/^- \[x\] (.+)$/gm, '<li><input type="checkbox" checked disabled> $1</li>')
-    .replace(/^- \[ \] (.+)$/gm, '<li><input type="checkbox" disabled> $1</li>')
-    .replace(/^\[(\d+:\d+)\] (.+?):/gm, '<p class="transcript"><strong>[$1] $2:</strong>')
-    .replace(/\n\n/g, "</p>\n<p>");
-
-  html = "<p>" + html + "</p>";
-  // Wrap consecutive <li> in <ul>
-  html = html.replace(/(<li>.*?<\/li>\n?)+/g, (match) => `<ul>\n${match}</ul>\n`);
-  html = html.replace(/<\/p>\n<p><\/p>/g, "");
-  html = html.replace(/<p><\/p>/g, "");
-
-  return html;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function sanitizeFilename(title: string): string {

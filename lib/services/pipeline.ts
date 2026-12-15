@@ -1,6 +1,6 @@
 // ─── Processing pipeline — orchestrates transcription, summary, action items ──
 
-import { eq } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { storage, transcription, ai } from "./index";
 import type { TranscriptSegment } from "./types";
@@ -16,7 +16,23 @@ export interface JobStatus {
 export async function processNextJob(
   meetingId: string,
 ): Promise<JobStatus | null> {
-  // Find the first pending job for this meeting
+  // Check if the meeting was deleted — if so, skip processing
+  const meeting = await db.query.meetings.findFirst({
+    where: (m, { eq }) => eq(m.id, meetingId),
+  });
+  if (!meeting || meeting.deletedAt) {
+    // Meeting is gone or deleted: cancel all pending/running jobs silently
+    await db
+      .update(schema.processingJobs)
+      .set({
+        status: "failed",
+        lastError: "Meeting deleted",
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.processingJobs.meetingId, meetingId));
+    return null;
+  }
   const job = await db.query.processingJobs.findFirst({
     where: (j, { eq, and }) =>
       and(

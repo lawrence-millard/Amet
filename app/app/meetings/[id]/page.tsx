@@ -344,7 +344,7 @@ export default function MeetingDetailPage() {
                     onClick={() => handleExport("pdf")}
                     className="block w-full rounded-md px-3 py-1.5 text-left text-ui-sm text-ink-2 transition-colors duration-150 ease-out-soft hover:bg-surface-2 hover:text-ink cursor-pointer"
                   >
-                    PDF (.html)
+                    PDF (.pdf)
                   </button>
                 </div>
               </div>
