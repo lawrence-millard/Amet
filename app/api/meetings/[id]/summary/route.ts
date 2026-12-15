@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { checkUserRateLimit } from "@/lib/api-rate-limit";
+import { parseCustomHeadings } from "@/lib/validation";
 import { ai } from "@/lib/services";
 
 export async function PATCH(
@@ -12,6 +14,9 @@ export async function PATCH(
 ) {
   const { dbId } = await requireUser();
   const { id } = await params;
+
+  const limited = checkUserRateLimit(dbId, "summary");
+  if (limited) return limited;
 
   const meeting = await db.query.meetings.findFirst({
     where: and(
@@ -38,11 +43,14 @@ export async function PATCH(
     );
   }
 
-  const customHeadings: string[] | undefined =
-    Array.isArray(body.headings) &&
-    body.headings.every((h: unknown) => typeof h === "string")
-      ? (body.headings as string[])
-      : undefined;
+  const parsedHeadings = parseCustomHeadings(body.headings);
+  if (!parsedHeadings.ok) {
+    return NextResponse.json(
+      { ok: false, error: parsedHeadings.error },
+      { status: 400 },
+    );
+  }
+  const customHeadings = parsedHeadings.headings;
 
   // Get transcript
   const segments = await db.query.transcriptSegments.findMany({

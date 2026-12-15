@@ -9,6 +9,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { checkUserRateLimit } from "@/lib/api-rate-limit";
+import { parseQuestion } from "@/lib/validation";
 import { ai } from "@/lib/services";
 
 export async function POST(
@@ -54,13 +55,14 @@ export async function POST(
     );
   }
 
-  const question = typeof body.question === "string" ? body.question.trim() : "";
-  if (!question) {
+  const parsedQuestion = parseQuestion(body.question);
+  if (!parsedQuestion.ok) {
     return NextResponse.json(
-      { ok: false, error: "Question is required." },
+      { ok: false, error: parsedQuestion.error },
       { status: 400 },
     );
   }
+  const { question } = parsedQuestion;
 
   // Load transcript segments
   const segments = await db.query.transcriptSegments.findMany({
