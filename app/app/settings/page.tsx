@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { completeAccountDeletion } from "./deletion";
+import { completeAccountDeletion, handleAccountDeletionResponse } from "./deletion";
 
 export default function SettingsPage() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -31,6 +31,7 @@ export default function SettingsPage() {
   const [deleteText, setDeleteText] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const handleDeleteAccount = async () => {
@@ -38,15 +39,16 @@ export default function SettingsPage() {
 
     setDeleting(true);
     setDeleteError(null);
+    setDeleteWarning(null);
 
     try {
       const res = await fetch("/api/me", { method: "DELETE" });
-      if (res.ok) {
-        await completeAccountDeletion(signOut, () => router.push("/"));
-      } else {
-        const json = await res.json();
-        setDeleteError(json.error ?? "Failed to delete account.");
-      }
+      const result = await handleAccountDeletionResponse(
+        res,
+        () => completeAccountDeletion(signOut, () => router.push("/")),
+      );
+      if (result.warning) setDeleteWarning(result.warning);
+      if (result.error) setDeleteError(result.error);
     } catch {
       setDeleteError("Network error. Please try again.");
     } finally {
@@ -149,14 +151,22 @@ export default function SettingsPage() {
               className="mt-3 h-11 sm:h-10"
               size="lg"
             />
+            {deleteWarning && (
+              <Alert variant="warning" className="mt-3">
+                <AlertDescription>
+                  <p className="font-medium text-foreground">Account deletion is incomplete.</p>
+                  <p>{deleteWarning}</p>
+                </AlertDescription>
+              </Alert>
+            )}
             {deleteError && (
               <Alert variant="error" className="mt-3"><AlertDescription className="text-destructive-foreground">{deleteError}</AlertDescription></Alert>
             )}
           </div>
           <AlertDialogFooter>
-            <Button variant="outline" onClick={() => { setShowDeleteConfirm(false); setDeleteText(""); setDeleteError(null); }} disabled={deleting}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setShowDeleteConfirm(false); setDeleteText(""); setDeleteError(null); setDeleteWarning(null); }} disabled={deleting}>Cancel</Button>
             <Button variant="destructive" onClick={handleDeleteAccount} loading={deleting} disabled={deleteText !== "delete my account"}>
-              {deleting ? "Deleting…" : "Delete my account"}
+              {deleting ? "Deleting…" : deleteWarning ? "Retry account deletion" : "Delete my account"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
