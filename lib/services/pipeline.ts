@@ -124,6 +124,58 @@ async function isJobRunning(jobId: string): Promise<boolean> {
   return job?.status === "running";
 }
 
+export type MeetingProcessOutcome =
+  | { kind: "awaiting_upload"; status: string }
+  | { kind: "failed"; status: string }
+  | { kind: "idle"; status: string }
+  | { kind: "completed"; status: string }
+  | { kind: "processed"; status: string; job: JobStatus };
+
+/** Advance an owned meeting without inferring completion from an empty queue. */
+export async function advanceMeetingProcessing(
+  meeting: { id: string; status: string },
+): Promise<MeetingProcessOutcome> {
+  if (meeting.status === "awaiting_upload") {
+    return { kind: "awaiting_upload", status: meeting.status };
+  }
+
+  const jobs = await db.query.processingJobs.findMany({
+    where: eq(schema.processingJobs.meetingId, meeting.id),
+    orderBy: (j, { asc }) => asc(j.createdAt),
+  });
+
+  if (jobs.some((job) => job.status === "pending")) {
+    const result = await processNextJob(meeting.id);
+    const current = await db.query.meetings.findFirst({
+      where: eq(schema.meetings.id, meeting.id),
+      columns: { status: true },
+    });
+    const status = current?.status ?? meeting.status;
+    return result
+      ? { kind: "processed", status, job: result }
+      : { kind: "idle", status };
+  }
+
+  if (jobs.some((job) => job.status === "failed")) {
+    return { kind: "failed", status: "failed" };
+  }
+
+  if (jobs.length > 0 && jobs.every((job) => job.status === "completed")) {
+    await db
+      .update(schema.meetings)
+      .set({ status: "completed", updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.meetings.id, meeting.id),
+          isNull(schema.meetings.deletedAt),
+        ),
+      );
+    return { kind: "completed", status: "completed" };
+  }
+
+  return { kind: "idle", status: meeting.status };
+}
+
 /** Process one pending job for a meeting. Returns the updated job status.
  *  If `preClaimed` is provided, uses that already-claimed job instead of
  *  atomically claiming one (used by the background worker). */

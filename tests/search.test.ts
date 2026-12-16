@@ -136,6 +136,22 @@ test("search: short queries fall back to substring matching", { skip: skipDb }, 
   await cleanup([m], [user.id]);
 });
 
+test("search: a single backslash is matched literally", { skip: skipDb }, async () => {
+  const user = await createUser(`clerk-backslash-${Date.now()}`);
+  const m = await createMeetingWithTranscript(user.id, "Windows Paths", [
+    { text: String.raw`The C:\temp path is local.`, startTimeSeconds: 5 },
+  ]);
+
+  try {
+    const results = await searchPassages(user.id, "\\");
+    assert.equal(results.length, 1);
+    assert.equal(results[0].meetingId, m);
+    assert.ok(results[0].segmentId);
+  } finally {
+    await cleanup([m], [user.id]);
+  }
+});
+
 test("search: no results and other users' meetings stay invisible", { skip: skipDb }, async () => {
   const owner = await createUser(`clerk-scope-owner-${Date.now()}`);
   const other = await createUser(`clerk-scope-other-${Date.now()}`);
