@@ -32,7 +32,6 @@ function AuthLinks({ mobile = false }: { mobile?: boolean }) {
 
 const links = [
   { href: "/#how", label: "How it works" },
-  { href: "/#features", label: "Features" },
   { href: "/#faq", label: "FAQ" },
 ];
 

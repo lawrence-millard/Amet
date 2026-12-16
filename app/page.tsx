@@ -31,25 +31,6 @@ const steps = [
   },
 ];
 
-const features = [
-  {
-    title: "Bring your own meetings",
-    body: "Upload a meeting recording, or paste a transcript you already have. Amet never joins your calls or records anything on its own — you decide exactly what to share.",
-  },
-  {
-    title: "Summaries that end in actions",
-    body: "Every meeting becomes a structured summary: the key points, the decisions made, and the action items with suggested owners — each traceable back to the moment it was said.",
-  },
-  {
-    title: "Ask questions, get receipts",
-    body: "Ask what was said about a topic and get an answer grounded in the transcript, with citations that link to the exact passages supporting it. No invented answers.",
-  },
-  {
-    title: "Find any conversation again",
-    body: "Search a word or phrase across everything you have added and jump straight to the matching moment. Your meetings stop disappearing into old notebooks and exports.",
-  },
-];
-
 const faqs = [
   {
     question: "What does Amet record?",
@@ -86,32 +67,32 @@ export default function Home() {
       <SiteHeader />
       <main id="main" className="flex-1">
         <section id="waitlist" className="scroll-mt-20 border-b border-border" aria-labelledby="hero-heading">
-          <div className="mx-auto max-w-app px-5 pb-16 pt-8 sm:px-6 sm:pb-20 sm:pt-10 lg:px-10 lg:pb-24">
+          <div className="mx-auto max-w-app px-5 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-10 lg:pb-20">
             <div className="flex items-center justify-between gap-4 border-b border-border pb-4 font-mono text-meta uppercase tracking-[0.14em] text-muted-foreground">
               <p>Amet / Meeting memory</p>
               <p className="flex items-center gap-2"><span className="size-1.5 bg-success" aria-hidden="true" />In development</p>
             </div>
-            <div className="mt-10 grid gap-12 lg:grid-cols-12 lg:gap-8">
-              <div className="lg:col-span-8">
-                <h1 id="hero-heading" className="font-heading text-[clamp(2.75rem,10vw,4.5rem)] leading-[0.98] tracking-[-0.045em] text-foreground lg:text-[5rem]">
+            <div className="mt-9 grid gap-12 lg:grid-cols-12 lg:gap-10">
+              <div className="lg:col-span-6">
+                <h1 id="hero-heading" className="font-heading text-[clamp(2.75rem,10vw,4.25rem)] leading-[0.98] tracking-[-0.045em] text-foreground">
                   <span className="block">What was said,</span>{" "}
-                  <span className="block sm:pl-[7%]">what was decided,</span>{" "}
+                  <span className="block sm:pl-[5%]">what was decided,</span>{" "}
                   <span className="block">what happens next.</span>
                 </h1>
-              </div>
-              <div className="lg:col-span-4 lg:mt-16 lg:border-l lg:border-border lg:pl-7">
-                <p className="max-w-md text-lead leading-relaxed text-muted-foreground">
+                <p className="mt-7 max-w-lg text-lead leading-relaxed text-muted-foreground">
                   Amet turns your meeting recordings into structured summaries,
-                  action items, and answers you can verify — so every conversation
-                  becomes a searchable part of your team&apos;s memory.
+                  action items, and answers with citations — so the decisions from
+                  your real meetings stay useful.
                 </p>
-                <div className="mt-9 max-w-md">
+                <div className="mt-8 max-w-md">
                   <p className="border-b border-foreground pb-3 font-mono text-meta uppercase tracking-[0.14em] text-foreground">First release / Waitlist</p>
                   <div className="mt-5"><WaitlistForm /></div>
                 </div>
               </div>
+              <div className="lg:col-span-6 lg:pl-2">
+                <LandingExample />
+              </div>
             </div>
-            <LandingExample />
           </div>
         </section>
 
@@ -132,31 +113,6 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-          </div>
-        </section>
-
-        <section id="features" className="scroll-mt-20 border-b border-border bg-muted/35" aria-labelledby="features-heading">
-          <div className="mx-auto max-w-app px-5 py-16 sm:px-6 sm:py-20 lg:px-10">
-            <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-              <h2 id="features-heading" className="max-w-xl font-heading text-[clamp(2.5rem,5vw,3.75rem)] leading-[1.04] tracking-[-0.035em] text-foreground lg:col-span-7">
-                What the first release will do
-              </h2>
-              <p className="max-w-md text-body leading-relaxed text-muted-foreground lg:col-span-4 lg:col-start-9 lg:pt-2">
-                Amet is being built as a web app. These are the capabilities we
-                are building for the first release — described plainly, with no
-                promises beyond them.
-              </p>
-            </div>
-            <ul className="mt-14 border-t border-foreground">
-              {features.map((feature, index) => (
-                <li key={feature.title} className="grid gap-3 border-b border-border py-7 lg:grid-cols-12 lg:gap-8 lg:py-9">
-                  <span className="font-mono text-meta text-muted-foreground lg:col-span-1">0{index + 1}</span>
-                  <h3 className="max-w-sm font-heading text-h2 leading-tight text-foreground lg:col-span-4">{feature.title}</h3>
-                  <p className="max-w-lg text-ui leading-relaxed text-muted-foreground lg:col-span-5 lg:col-start-7">{feature.body}</p>
-                  <span className="hidden self-start justify-self-end font-mono text-meta text-muted-foreground lg:col-span-1 lg:block" aria-hidden="true">↗</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
 

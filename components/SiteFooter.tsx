@@ -4,7 +4,7 @@ import { Brand } from "@/components/Brand";
 
 const productLinks = [
   { href: "/#how", label: "How it works" },
-  { href: "/#features", label: "Features" },
+  { href: "/#faq", label: "FAQ" },
   { href: "/#waitlist", label: "Waitlist" },
 ];
 
