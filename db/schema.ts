@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { SummarySection } from "../lib/summary-sections";
 import {
   boolean,
   index,
@@ -171,9 +172,7 @@ export const summaries = pgTable(
       .notNull()
       .unique()
       .references(() => meetings.id),
-    headings: jsonb("headings").notNull().$type<
-      { heading: string; content: string }[]
-    >(),
+    headings: jsonb("headings").notNull().$type<SummarySection[]>(),
     rawText: text("raw_text"),
     generatedAt: timestamp("generated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

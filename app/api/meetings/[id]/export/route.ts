@@ -9,6 +9,11 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { checkUserRateLimit } from "@/lib/api-rate-limit";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import {
+  isCitedSummarySection,
+  summarySectionText,
+  type SummarySection,
+} from "@/lib/summary-sections";
 
 export async function GET(
   request: Request,
@@ -80,18 +85,19 @@ export async function GET(
   });
 }
 
-function buildMarkdown(
+export function buildMarkdown(
   title: string,
   createdAt: Date,
   language: string,
   segments: Array<{
+    id: string;
     speakerLabel: string | null;
     startTimeSeconds: number;
     endTimeSeconds: number;
     text: string;
   }>,
-  summary: { headings: Array<{ heading: string; content: string }>; rawText: string | null } | null,
-  actions: Array<{ description: string; ownerHint: string | null; done: boolean }>,
+  summary: { headings: SummarySection[]; rawText: string | null } | null,
+  actions: Array<{ description: string; ownerHint: string | null; done: boolean; segmentId: string | null }>,
 ): string {
   const lines: string[] = [];
 
@@ -107,7 +113,22 @@ function buildMarkdown(
     for (const h of summary.headings) {
       lines.push(`### ${h.heading}`);
       lines.push("");
-      lines.push(h.content);
+      lines.push(summarySectionText(h));
+      lines.push("");
+      if (isCitedSummarySection(h)) {
+        for (const claim of h.claims) {
+          for (const citation of claim.citations) {
+            const segment = segments.find((candidate) => candidate.id === citation.segmentId);
+            if (segment) {
+              lines.push(`> Source [${formatTime(segment.startTimeSeconds)}]: “${citation.textSnippet}”`);
+              lines.push("");
+            }
+          }
+        }
+      }
+    }
+    if (summary.headings.some((heading) => !isCitedSummarySection(heading))) {
+      lines.push("_Receipts unavailable for earlier summary sections._");
       lines.push("");
     }
   }
@@ -119,6 +140,12 @@ function buildMarkdown(
       const check = a.done ? "[x]" : "[ ]";
       const owner = a.ownerHint ? ` — *${a.ownerHint}*` : "";
       lines.push(`- ${check} ${a.description}${owner}`);
+      const segment = a.segmentId
+        ? segments.find((candidate) => candidate.id === a.segmentId)
+        : undefined;
+      if (segment) {
+        lines.push(`  - Source [${formatTime(segment.startTimeSeconds)}]: “${segment.text}”`);
+      }
     }
     lines.push("");
   }
@@ -145,13 +172,14 @@ async function servePdf(
   createdAt: Date,
   _language: string,
   segments: Array<{
+    id: string;
     speakerLabel: string | null;
     startTimeSeconds: number;
     endTimeSeconds: number;
     text: string;
   }>,
-  summary: { headings: Array<{ heading: string; content: string }>; rawText: string | null } | null,
-  actions: Array<{ description: string; ownerHint: string | null; done: boolean }>,
+  summary: { headings: SummarySection[]; rawText: string | null } | null,
+  actions: Array<{ description: string; ownerHint: string | null; done: boolean; segmentId: string | null }>,
 ): Promise<NextResponse> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -244,8 +272,21 @@ async function servePdf(
     for (const h of summary.headings) {
       writeLine(h.heading, { font: boldFont });
       spacer(2);
-      writeLine(h.content);
+      writeLine(summarySectionText(h));
+      if (isCitedSummarySection(h)) {
+        for (const claim of h.claims) {
+          for (const citation of claim.citations) {
+            const segment = segments.find((candidate) => candidate.id === citation.segmentId);
+            if (segment) {
+              writeLine(`Source [${formatTime(segment.startTimeSeconds)}]: "${citation.textSnippet}"`, { size: 9, color: midGrey });
+            }
+          }
+        }
+      }
       spacer(8);
+    }
+    if (summary.headings.some((heading) => !isCitedSummarySection(heading))) {
+      writeLine("Receipts unavailable for earlier summary sections.", { size: 9, color: midGrey });
     }
     spacer(8);
   }
@@ -259,6 +300,12 @@ async function servePdf(
       const check = a.done ? "[x]" : "[ ]";
       const owner = a.ownerHint ? ` (${a.ownerHint})` : "";
       writeLine(`${check}  ${a.description}${owner}`);
+      const segment = a.segmentId
+        ? segments.find((candidate) => candidate.id === a.segmentId)
+        : undefined;
+      if (segment) {
+        writeLine(`Source [${formatTime(segment.startTimeSeconds)}]: "${segment.text}"`, { size: 9, color: midGrey });
+      }
       spacer(2);
     }
     spacer(12);

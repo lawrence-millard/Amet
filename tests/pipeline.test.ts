@@ -381,9 +381,15 @@ test("paste transcript: summary works without transcription", { skip: skipDb }, 
 test("customisable summary headings", async () => {
   enableFakeServices();
 
+  const segment = {
+    id: crypto.randomUUID(),
+    text: "Speaker A: I will update the custom heading guide on Friday.",
+    speakerLabel: "Speaker A",
+    startTimeSeconds: 0,
+  };
   const result = await ai().summarize(
-    "Test transcript for heading customization.",
-    ["Overview", "Timeline", "Risks"],
+    `[Speaker A 0:00] ${segment.text}`,
+    { headings: ["Overview", "Timeline", "Risks"], segments: [segment] },
   );
 
   assert.equal(result.headings.length, 3);

@@ -3,11 +3,13 @@
 import { Button } from "@/components/ui/button";
 import { CardPanel } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { MeetingAction } from "@/lib/meeting-payload";
+import type { MeetingAction, TranscriptSegment } from "@/lib/meeting-payload";
 import { PanelEmpty } from "./shared";
+import { SourceReceipt } from "./source-receipt";
 
 export function ActionsPanel({
   actions,
+  transcript,
   openActions,
   editingActionId,
   editDescription,
@@ -19,8 +21,10 @@ export function ActionsPanel({
   onEditOwnerChange,
   onSaveAction,
   onCancelEdit,
+  onCitation,
 }: {
   actions: MeetingAction[];
+  transcript: TranscriptSegment[];
   openActions: number;
   editingActionId: string | null;
   editDescription: string;
@@ -32,6 +36,7 @@ export function ActionsPanel({
   onEditOwnerChange: (value: string) => void;
   onSaveAction: (actionId: string) => void;
   onCancelEdit: () => void;
+  onCitation: (segmentId: string) => void;
 }) {
   return (
     <section id="panel-actions" role="tabpanel" aria-labelledby="tab-actions" tabIndex={0}>
@@ -70,12 +75,26 @@ export function ActionsPanel({
                     <div className="min-w-0 flex-1">
                       <p className={`text-ui leading-relaxed ${a.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{a.description}</p>
                       {a.ownerHint && <p className="mt-1.5 text-meta text-muted-foreground">Suggested owner: <span className="font-medium">{a.ownerHint}</span></p>}
+                      {a.segmentId && (
+                        <div className="mt-2">
+                          <SourceReceipt
+                            citation={{ segmentId: a.segmentId, textSnippet: transcript.find((segment) => segment.id === a.segmentId)?.text ?? "Source passage" }}
+                            segment={transcript.find((segment) => segment.id === a.segmentId)}
+                            onCitation={onCitation}
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
                   {editingActionId !== a.id && <Button variant="ghost" size="sm" onClick={() => onEditAction(a)} aria-label={`Edit action item: ${a.description}`} className="-mr-2 -mt-1 text-muted-foreground">Edit</Button>}
                 </li>
               ))}
             </ul>
+            {actions.some((action) => !action.segmentId) && (
+              <p className="mt-4 text-meta leading-relaxed text-muted-foreground">
+                Receipts unavailable for older action items — regenerate the summary to add available sources without changing edited or completed actions.
+              </p>
+            )}
             <p className="mt-4 text-meta leading-relaxed text-muted-foreground">Action items are extracted from the transcript. Owners are suggestions, not assignments.</p>
           </div>
         )}

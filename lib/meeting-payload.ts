@@ -1,3 +1,6 @@
+import type { SummaryLanguage } from "./summary-options";
+import type { SummarySection } from "./summary-sections";
+
 export interface MeetingDetails {
   id: string;
   title: string;
@@ -5,6 +8,10 @@ export interface MeetingDetails {
   audioFormat: string | null;
   audioDurationSeconds: number | null;
   language: string;
+  privateNotes: string | null;
+  summaryTemplateId: string | null;
+  summaryTemplateName: string | null;
+  summaryLanguage: SummaryLanguage;
   status: string;
   createdAt: string;
 }
@@ -29,15 +36,10 @@ export interface TranscriptSegment {
   text: string;
 }
 
-export interface MeetingSummaryHeading {
-  heading: string;
-  content: string;
-}
-
 export interface MeetingSummary {
-  headings: MeetingSummaryHeading[];
-  rawText: string;
-  generatedAt: string;
+  headings: SummarySection[];
+  rawText: string | null;
+  generatedAt: string | null;
 }
 
 export interface MeetingAction {
@@ -45,6 +47,7 @@ export interface MeetingAction {
   description: string;
   ownerHint: string | null;
   done: boolean;
+  segmentId: string | null;
 }
 
 export interface MeetingApiPayload {

@@ -8,6 +8,11 @@ import { checkUserRateLimit } from "@/lib/api-rate-limit";
 import { storage, uploadLimitBytes } from "@/lib/services";
 import { createPastedMeeting } from "@/lib/services/meeting-creation";
 import { v4 as uuid } from "uuid";
+import {
+  parsePrivateNotes,
+  parseSummaryLanguage,
+  parseTemplateId,
+} from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -89,6 +94,20 @@ export async function POST(request: Request) {
     typeof body.size === "number" && Number.isFinite(body.size)
       ? body.size
       : null;
+  const parsedNotes = parsePrivateNotes(body.privateNotes);
+  const parsedLanguage = parseSummaryLanguage(body.summaryLanguage);
+  const parsedTemplate = parseTemplateId(body.summaryTemplateId);
+  if (!parsedNotes.ok) {
+    return NextResponse.json({ ok: false, error: parsedNotes.error }, { status: 400 });
+  }
+  if (!parsedLanguage.ok) {
+    return NextResponse.json({ ok: false, error: parsedLanguage.error }, { status: 400 });
+  }
+  if (!parsedTemplate.ok) {
+    return NextResponse.json({ ok: false, error: parsedTemplate.error }, { status: 400 });
+  }
+  const summaryLanguage = parsedLanguage.summaryLanguage ?? "match";
+  const summaryTemplateId = parsedTemplate.templateId;
 
   // Validate
   if (!title) {
@@ -134,6 +153,21 @@ export async function POST(request: Request) {
     }
   }
 
+  if (summaryTemplateId) {
+    const template = await db.query.summaryTemplates.findFirst({
+      where: and(
+        eq(schema.summaryTemplates.id, summaryTemplateId),
+        eq(schema.summaryTemplates.userId, dbId),
+      ),
+    });
+    if (!template) {
+      return NextResponse.json(
+        { ok: false, error: "Summary template not found." },
+        { status: 400 },
+      );
+    }
+  }
+
   // Build audio R2 key
   const meetingId = uuid();
   let audioR2Key: string | null = null;
@@ -155,6 +189,9 @@ export async function POST(request: Request) {
       title,
       language,
       transcript: pastedTranscript,
+      privateNotes: parsedNotes.privateNotes,
+      summaryTemplateId,
+      summaryLanguage,
     });
   } else {
     // Upload jobs are created only after the browser commits its completed PUT.
@@ -166,6 +203,9 @@ export async function POST(request: Request) {
       audioR2Key,
       audioFormat,
       audioSizeBytes: audioSize,
+      privateNotes: parsedNotes.privateNotes,
+      summaryTemplateId,
+      summaryLanguage,
       language,
       status: "awaiting_upload",
     });
