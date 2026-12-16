@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { CardPanel } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
-import { Skeleton } from "@/components/ui/skeleton";
 
 interface MeetingData {
   meeting: {
@@ -456,14 +455,6 @@ export default function MeetingDetailPage() {
           </section>
         )}
 
-        {isProcessing && (
-          <div className="mt-5 border-b border-border py-5" aria-hidden="true">
-            <div className="space-y-3">
-              <Skeleton className="h-5 w-36" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-2/3" />
-            </div>
-          </div>
-        )}
-
         {isFailed && (
           <Alert variant="error" className="mt-7 px-4 py-4">
             <ErrorIcon />
@@ -494,7 +485,7 @@ export default function MeetingDetailPage() {
                     tabIndex={tab === t.key ? 0 : -1}
                     onClick={() => activateTab(t.key)}
                     onKeyDown={(e) => handleTabKeyDown(e, i)}
-                    className={`relative flex h-12 shrink-0 items-center gap-1.5 px-3 text-ui-sm font-medium outline-none transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 ${
+                    className={`relative flex h-12 shrink-0 items-center gap-1.5 px-3 text-ui-sm font-medium outline-none after:absolute after:inset-x-0 after:bottom-0 after:h-px focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 ${
                       tab === t.key ? "text-foreground after:bg-primary" : "text-muted-foreground after:bg-transparent hover:text-foreground"
                     }`}
                   >
@@ -552,7 +543,7 @@ export default function MeetingDetailPage() {
                           const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
                           const showSpeaker = label !== null && label !== prevLabel;
                           return (
-                            <div key={seg.id} id={`seg-${seg.id}`} className={`-mx-3 flex gap-3 border-l-2 px-3 py-5 transition-colors duration-300 sm:gap-4 ${highlightedSegment === seg.id ? "border-primary bg-accent" : "border-transparent"}`}>
+                            <div key={seg.id} id={`seg-${seg.id}`} className={`-mx-3 flex gap-3 border-l-2 px-3 py-5 sm:gap-4 ${highlightedSegment === seg.id ? "border-primary bg-accent" : "border-transparent"}`}>
                               <span className="mt-1 w-11 shrink-0 font-mono text-meta tabular-nums text-muted-foreground">{formatTime(seg.startTimeSeconds)}</span>
                               <div className="min-w-0">
                                 {showSpeaker && <p className="text-ui-sm font-semibold text-foreground">{label}</p>}
@@ -579,7 +570,7 @@ export default function MeetingDetailPage() {
                       </div>
                       <ul className="border-t border-foreground">
                         {actions.map((a) => (
-                          <li key={a.id} className={`flex items-start gap-3 border-b border-border py-4 transition-colors ${a.done ? "opacity-60" : ""}`}>
+                          <li key={a.id} className={`flex items-start gap-3 border-b border-border py-4 ${a.done ? "opacity-60" : ""}`}>
                             {editingActionId !== a.id && (
                               <button
                                 type="button"

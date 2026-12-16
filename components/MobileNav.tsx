@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const links = [
   { href: "/#how", label: "How it works" },
-  { href: "/#features", label: "Features" },
   { href: "/#faq", label: "FAQ" },
 ];
 
