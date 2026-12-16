@@ -67,7 +67,7 @@ export async function GET(
   }
 
   // Fetch related data in parallel
-  const [jobs, segments, summary, actions] = await Promise.all([
+  const [jobs, segments, summary, actions, summaryTemplate] = await Promise.all([
     db.query.processingJobs.findMany({
       where: eq(schema.processingJobs.meetingId, id),
       orderBy: (j, { asc }) => asc(j.createdAt),
@@ -83,6 +83,14 @@ export async function GET(
       where: eq(schema.actionItems.meetingId, id),
       orderBy: (a, { asc }) => asc(a.createdAt),
     }),
+    meeting.summaryTemplateId
+      ? db.query.summaryTemplates.findFirst({
+          where: and(
+            eq(schema.summaryTemplates.id, meeting.summaryTemplateId),
+            eq(schema.summaryTemplates.userId, dbId),
+          ),
+        })
+      : Promise.resolve(null),
   ]);
 
   return NextResponse.json({
@@ -93,6 +101,10 @@ export async function GET(
       audioFormat: meeting.audioFormat,
       audioDurationSeconds: meeting.audioDurationSeconds,
       language: meeting.language,
+      privateNotes: meeting.privateNotes,
+      summaryTemplateId: meeting.summaryTemplateId,
+      summaryTemplateName: summaryTemplate?.name ?? null,
+      summaryLanguage: meeting.summaryLanguage,
       status: meeting.status,
       createdAt: meeting.createdAt,
     },
@@ -126,6 +138,7 @@ export async function GET(
       description: a.description,
       ownerHint: a.ownerHint,
       done: a.done,
+      segmentId: a.segmentId,
     })),
   });
 }

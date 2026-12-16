@@ -1,5 +1,8 @@
 // ─── Service interfaces and types shared across the app ──────────────────────
 
+import type { SummaryLanguage } from "../summary-options";
+import type { CitedSummarySection } from "../summary-sections";
+
 export interface StorageService {
   /** Generate a pre-signed URL for direct browser upload. */
   presignedUploadUrl(key: string, contentType: string): Promise<string>;
@@ -35,27 +38,36 @@ export interface TranscriptionService {
   cancel(externalId: string): Promise<void>;
 }
 
-export interface SummaryHeadings {
-  heading: string;
-  content: string;
+export interface SummarizeOptions {
+  headings?: readonly string[];
+  privateNotes?: string | null;
+  outputLanguage?: SummaryLanguage;
+  segments?: Array<{
+    id: string;
+    text: string;
+    speakerLabel: string | null;
+    startTimeSeconds: number;
+  }>;
 }
 
 export interface ActionItem {
   description: string;
   ownerHint: string | null;
+  segmentId: string | null;
 }
 
 export interface SummaryResult {
-  headings: SummaryHeadings[];
+  headings: CitedSummarySection[];
   rawText: string;
   actionItems: ActionItem[];
+  outputLanguage: SummaryLanguage;
 }
 
 export interface AIService {
-  /** Generate a structured summary and action items from transcript text. */
+  /** Generate a cited structured summary and action items from transcript text. */
   summarize(
     transcript: string,
-    customHeadings?: string[],
+    options?: SummarizeOptions,
   ): Promise<SummaryResult>;
 
   /** Answer a question from a meeting transcript with citations. */

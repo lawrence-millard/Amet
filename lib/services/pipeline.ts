@@ -5,6 +5,11 @@ import { unlink } from "node:fs/promises";
 import { db, schema } from "@/db";
 import { storage, transcription, ai, uploadLimitBytes } from "./index";
 import { AudioTooLargeError } from "./transcription.groq";
+import {
+  resolveSummaryOptions,
+  transcriptForSummary,
+} from "../guided-summary";
+import { persistGeneratedActionItems } from "./action-items";
 
 export interface JobStatus {
   jobType: string;
@@ -519,30 +524,23 @@ async function processTranscription(meetingId: string, jobId: string) {
 async function processSummary(meetingId: string, jobId: string) {
   await guardActive(meetingId, jobId);
 
+  const meeting = await db.query.meetings.findFirst({
+    where: (m, { eq }) => eq(m.id, meetingId),
+  });
+  if (!meeting) throw new Error(`Meeting ${meetingId} not found`);
+
   const segments = await db.query.transcriptSegments.findMany({
     where: (s, { eq }) => eq(s.meetingId, meetingId),
     orderBy: (s, { asc }) => asc(s.segmentIndex),
   });
-
-  const transcript = segments
-    .map(
-      (s) =>
-        `[${s.speakerLabel ?? "?"} ${formatTime(s.startTimeSeconds)}] ${s.text}`,
-    )
-    .join("\n");
-
-  if (!transcript.trim()) {
-    // No speech detected — fail the job gracefully
-    throw new Error("No speech detected in transcript");
-  }
+  const transcript = transcriptForSummary(segments);
+  if (!transcript.trim()) throw new Error("No speech detected in transcript");
 
   await guardActive(meetingId, jobId);
-
-  const result = await ai().summarize(transcript);
-
+  const options = await resolveSummaryOptions(meeting, segments);
+  const result = await ai().summarize(transcript, options);
   await guardActive(meetingId, jobId);
 
-  // Upsert summary
   const existing = await db.query.summaries.findFirst({
     where: (s, { eq }) => eq(s.meetingId, meetingId),
   });
@@ -566,28 +564,11 @@ async function processSummary(meetingId: string, jobId: string) {
     });
   }
 
-  await guardActive(meetingId, jobId);
-
-  // Replace existing action items so a retried or repeated summary job
-  // doesn't duplicate them
-  await db
-    .delete(schema.actionItems)
-    .where(eq(schema.actionItems.meetingId, meetingId));
-
-  await guardActive(meetingId, jobId);
-
-  // Store action items
-  if (result.actionItems.length > 0) {
-    for (const item of result.actionItems) {
-      await guardActive(meetingId, jobId);
-      await db.insert(schema.actionItems).values({
-        meetingId,
-        description: item.description,
-        ownerHint: item.ownerHint,
-        done: false,
-      });
-    }
-  }
+  await persistGeneratedActionItems(
+    meetingId,
+    result.actionItems,
+    () => guardActive(meetingId, jobId),
+  );
 }
 
 async function processActionItems(meetingId: string, jobId: string) {
@@ -602,43 +583,19 @@ async function processActionItems(meetingId: string, jobId: string) {
     where: (s, { eq }) => eq(s.meetingId, meetingId),
     orderBy: (s, { asc }) => asc(s.segmentIndex),
   });
-
-  const transcript = segments
-    .map((s) => `[${s.speakerLabel ?? "?"}] ${s.text}`)
-    .join("\n");
-
-  if (!transcript.trim()) {
-    throw new Error("No speech detected in transcript");
-  }
+  const transcript = transcriptForSummary(segments);
+  if (!transcript.trim()) throw new Error("No speech detected in transcript");
 
   await guardActive(meetingId, jobId);
-
-  const result = await ai().summarize(transcript);
-
+  const options = await resolveSummaryOptions(meeting, segments);
+  const result = await ai().summarize(transcript, options);
   await guardActive(meetingId, jobId);
 
-  // Replace existing action items
-  await db
-    .delete(schema.actionItems)
-    .where(eq(schema.actionItems.meetingId, meetingId));
-
-  await guardActive(meetingId, jobId);
-
-  for (const item of result.actionItems) {
-    await guardActive(meetingId, jobId);
-    await db.insert(schema.actionItems).values({
-      meetingId,
-      description: item.description,
-      ownerHint: item.ownerHint,
-      done: false,
-    });
-  }
-}
-
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
+  await persistGeneratedActionItems(
+    meetingId,
+    result.actionItems,
+    () => guardActive(meetingId, jobId),
+  );
 }
 
 // Re-export claimAnyJob for the worker

@@ -38,6 +38,8 @@ function pasteInput(meetingId: string, userId: string) {
     title: "Pasted pipeline",
     language: "en",
     transcript: "Speaker 1: We decided to ship on Friday.",
+    privateNotes: "Emphasise the Friday timing",
+    summaryLanguage: "ja",
   };
 }
 
@@ -78,6 +80,8 @@ test("paste creation commits one initial stage and schedules its drain", { skip:
       where: eq(schema.meetings.id, meetingId),
     });
     assert.equal(completed?.status, "completed");
+    assert.equal(completed?.privateNotes, "Emphasise the Friday timing");
+    assert.equal(completed?.summaryLanguage, "ja");
   } finally {
     await cleanup(db, schema, meetingId, user.id);
   }

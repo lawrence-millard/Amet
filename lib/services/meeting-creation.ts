@@ -7,12 +7,18 @@ export async function createPastedMeeting({
   title,
   language,
   transcript,
+  privateNotes,
+  summaryTemplateId,
+  summaryLanguage,
 }: {
   id: string;
   userId: string;
   title: string;
   language: string;
   transcript: string;
+  privateNotes?: string | null;
+  summaryTemplateId?: string | null;
+  summaryLanguage?: string;
 }, schedule: () => boolean = scheduleProcessingDrain): Promise<boolean> {
   await db.transaction(async (tx) => {
     await tx.insert(schema.meetings).values({
@@ -21,6 +27,9 @@ export async function createPastedMeeting({
       title,
       sourceType: "paste",
       pastedTranscript: transcript,
+      privateNotes,
+      summaryTemplateId,
+      summaryLanguage,
       language,
       status: "processing",
     });

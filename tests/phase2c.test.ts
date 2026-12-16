@@ -10,6 +10,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
 import { connectionString, skipDb } from "./db-env.ts";
 import { eq, and, isNull, sql } from "drizzle-orm";
+import { summarySectionText } from "../lib/summary-sections.ts";
 import {
   enableFakeServices,
   ai,
@@ -493,7 +494,7 @@ test("export: PDF has valid header and extractable text", { skip: skipDb }, asyn
     y -= 4;
     for (const h of summary.headings) {
       write(h.heading, { font: bold });
-      write(h.content);
+      write(summarySectionText(h));
       y -= 4;
     }
   }

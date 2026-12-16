@@ -5,6 +5,7 @@
 // notice and exits 0, so CI and credential-free checkouts stay green.
 
 import { OpenRouterAIService } from "../lib/services/ai.ts";
+import { summarySectionText } from "../lib/summary-sections.ts";
 import {
   pricingReviewSegments,
   pricingReviewTranscript,
@@ -51,7 +52,7 @@ async function evalSummaries(): Promise<Check[]> {
   const ai = new OpenRouterAIService();
   const checks: Check[] = [];
 
-  const pricing = await ai.summarize(pricingReviewTranscript);
+  const pricing = await ai.summarize(pricingReviewTranscript, { segments: askSegments() });
   console.log("\n=== Pricing review — summary ===");
   console.log(JSON.stringify(pricing, null, 2));
 
@@ -61,14 +62,14 @@ async function evalSummaries(): Promise<Check[]> {
     ok:
       !!decisions &&
       /(decided|agreed|go with|keep it at|19 dollars|20 percent|grandfather|two billing cycles|two-cycle)/i.test(
-        decisions.content,
+        summarySectionText(decisions),
       ),
-    detail: decisions?.content ?? "no Decisions heading",
+    detail: decisions ? summarySectionText(decisions) : "no Decisions heading",
   });
   checks.push({
     name: "pricing review: parked SSO/Team-tier idea is not reported as decided",
-    ok: !decisions || !/team tier will|we will bundle|bundling.*(decided|approved)/i.test(decisions.content),
-    detail: decisions?.content ?? "no Decisions heading",
+    ok: !decisions || !/team tier will|we will bundle|bundling.*(decided|approved)/i.test(summarySectionText(decisions)),
+    detail: decisions ? summarySectionText(decisions) : "no Decisions heading",
   });
   checks.push({
     name: "pricing review: action items carry owners named in the transcript",
@@ -92,26 +93,51 @@ async function evalSummaries(): Promise<Check[]> {
       pricing.headings.some(
         (h) =>
           /next steps/i.test(h.heading) &&
-          /(update|draft|send|set up|deliver|email|review|config)/i.test(h.content),
+          /(update|draft|send|set up|deliver|email|review|config)/i.test(summarySectionText(h)),
       ),
-    detail: pricing.headings.find((h) => /next steps/i.test(h.heading))?.content ?? "",
+    detail: (() => {
+      const section = pricing.headings.find((h) => /next steps/i.test(h.heading));
+      return section ? summarySectionText(section) : "";
+    })(),
   });
 
-  const roadmap = await ai.summarize(roadmapSyncTranscript);
+  checks.push({
+    name: "pricing review: every summary/action receipt is a real verbatim segment quote",
+    ok:
+      pricing.headings.flatMap((heading) => heading.claims).every((claim) =>
+        claim.citations.every((citation) => {
+          const segment = pricingReviewSegments.find((candidate) => candidate.id === citation.segmentId);
+          return segment && quoteAppears(citation.textSnippet, segment.text);
+        }),
+      ) &&
+      pricing.actionItems.every((action) =>
+        pricingReviewSegments.some((segment) => segment.id === action.segmentId),
+      ),
+    detail: "Quote matching checks provenance only; the separate decision/action checks above review claim support.",
+  });
+
+  const roadmap = await ai.summarize(roadmapSyncTranscript, {
+    segments: roadmapSyncSegments.map((segment) => ({
+      id: segment.id,
+      text: segment.text,
+      speakerLabel: segment.speakerLabel,
+      startTimeSeconds: segment.startTimeSeconds,
+    })),
+  });
   console.log("\n=== Roadmap sync — summary ===");
   console.log(JSON.stringify(roadmap, null, 2));
 
   const roadmapDecisions = roadmap.headings.find((h) => /decision/i.test(h.heading));
   checks.push({
     name: "roadmap sync: no invented decisions",
-    ok: !!roadmapDecisions && /no decisions/i.test(roadmapDecisions.content),
-    detail: roadmapDecisions?.content ?? "no Decisions heading",
+    ok: !!roadmapDecisions && /no decisions/i.test(summarySectionText(roadmapDecisions)),
+    detail: roadmapDecisions ? summarySectionText(roadmapDecisions) : "no Decisions heading",
   });
   const roadmapNext = roadmap.headings.find((h) => /next steps/i.test(h.heading));
   checks.push({
     name: "roadmap sync: no invented next steps",
-    ok: !!roadmapNext && /no next steps|no commitments/i.test(roadmapNext.content),
-    detail: roadmapNext?.content ?? "no Next Steps heading",
+    ok: !!roadmapNext && /no next steps|no commitments/i.test(summarySectionText(roadmapNext)),
+    detail: roadmapNext ? summarySectionText(roadmapNext) : "no Next Steps heading",
   });
   checks.push({
     name: "roadmap sync: no invented action items",

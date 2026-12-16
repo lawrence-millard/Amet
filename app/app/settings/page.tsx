@@ -113,13 +113,23 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        <section className="mt-8 border-y border-border py-6" aria-labelledby="summary-settings-heading">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 id="summary-settings-heading" className="font-heading text-h2 tracking-[-0.025em] text-foreground">Summary templates</h2>
+              <p className="mt-1 max-w-lg text-ui-sm leading-relaxed text-muted-foreground">Save ordered heading outlines to reuse when you generate meeting summaries.</p>
+            </div>
+            <Button render={<Link href="/app/settings/summary" />} variant="outline" className="shrink-0 self-start rounded-sm sm:self-auto">Manage templates</Button>
+          </div>
+        </section>
+
         <section className="mt-8 border-y border-destructive/30 py-6" aria-labelledby="danger-heading">
           <h2 id="danger-heading" className="font-heading text-h2 tracking-[-0.025em] text-destructive-foreground">Danger zone</h2>
           <p className="mt-1 text-ui-sm text-destructive-foreground/80">Permanent actions that affect your entire account.</p>
           <div className="mt-5 flex flex-col gap-4 border-t border-destructive/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-lg">
               <p className="text-ui font-semibold text-foreground">Delete account</p>
-              <p className="mt-1.5 text-ui-sm leading-relaxed text-muted-foreground">Permanently delete your account, all meetings, transcripts, summaries, action items, and uploaded audio. This cannot be undone.</p>
+              <p className="mt-1.5 text-ui-sm leading-relaxed text-muted-foreground">Permanently delete your account, all meetings, private notes, transcripts, summaries, action items, summary templates, and uploaded audio. This cannot be undone.</p>
             </div>
             <Button variant="destructive-outline" onClick={() => setShowDeleteConfirm(true)} className="shrink-0 self-start rounded-sm sm:self-auto">Delete account</Button>
           </div>

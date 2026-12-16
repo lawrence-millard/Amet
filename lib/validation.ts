@@ -1,9 +1,12 @@
+import { isSummaryLanguage, type SummaryLanguage } from "./summary-options";
+
 export const MAX_EMAIL_LENGTH = 254;
 export const MAX_NAME_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 50;
 export const MAX_QUESTION_LENGTH = 2_000;
 export const MAX_CUSTOM_HEADINGS = 10;
 export const MAX_CUSTOM_HEADING_LENGTH = 100;
+export const MAX_PRIVATE_NOTES_LENGTH = 10_000;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -87,6 +90,54 @@ export function parseCustomHeadings(raw: unknown): ParsedCustomHeadings {
     headings.push(heading);
   }
   return { ok: true, headings };
+}
+
+export type ParsedPrivateNotes =
+  | { ok: true; privateNotes: string | null }
+  | { ok: false; error: string };
+
+export function parsePrivateNotes(raw: unknown): ParsedPrivateNotes {
+  if (raw === undefined || raw === null) return { ok: true, privateNotes: null };
+  if (typeof raw !== "string") {
+    return { ok: false, error: "Private notes must be a string." };
+  }
+  const privateNotes = raw.trim();
+  if (privateNotes.length > MAX_PRIVATE_NOTES_LENGTH) {
+    return {
+      ok: false,
+      error: `Private notes must be ${MAX_PRIVATE_NOTES_LENGTH} characters or fewer.`,
+    };
+  }
+  return { ok: true, privateNotes: privateNotes || null };
+}
+
+export type ParsedSummaryLanguage =
+  | { ok: true; summaryLanguage: SummaryLanguage | undefined }
+  | { ok: false; error: string };
+
+export function parseSummaryLanguage(raw: unknown): ParsedSummaryLanguage {
+  if (raw === undefined) return { ok: true, summaryLanguage: undefined };
+  if (!isSummaryLanguage(raw)) {
+    return { ok: false, error: "Choose a supported summary output language." };
+  }
+  return { ok: true, summaryLanguage: raw };
+}
+
+export type ParsedTemplateId =
+  | { ok: true; templateId: string | null }
+  | { ok: false; error: string };
+
+export function parseTemplateId(raw: unknown): ParsedTemplateId {
+  if (raw === undefined || raw === null || raw === "") {
+    return { ok: true, templateId: null };
+  }
+  if (
+    typeof raw !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw)
+  ) {
+    return { ok: false, error: "Summary template id is invalid." };
+  }
+  return { ok: true, templateId: raw };
 }
 
 // Funnel events the landing page records. The fixed list keeps the

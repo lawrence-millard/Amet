@@ -370,9 +370,12 @@ export default function MeetingDetailPage() {
               <SummaryPanel
                 meeting={meeting}
                 summary={summary}
+                transcript={transcript}
                 onAsk={() => { setTab("ask"); window.setTimeout(() => askInputRef.current?.focus(), 0); }}
                 onSearch={() => router.push("/app?focus=search")}
                 onActions={() => setTab("actions")}
+                onCitation={jumpToSegment}
+                onUpdated={fetchData}
               />
             )}
 
@@ -386,6 +389,7 @@ export default function MeetingDetailPage() {
             {tab === "actions" && (
               <ActionsPanel
                 actions={actions}
+                transcript={transcript}
                 openActions={openActions}
                 editingActionId={editingActionId}
                 editDescription={editDescription}
@@ -397,6 +401,7 @@ export default function MeetingDetailPage() {
                 onEditOwnerChange={setEditOwner}
                 onSaveAction={handleSaveAction}
                 onCancelEdit={() => setEditingActionId(null)}
+                onCitation={jumpToSegment}
               />
             )}
 

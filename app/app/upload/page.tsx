@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useRef, useCallback, useEffect } from "react";
 
 import { EXAMPLE_MEETING } from "@/lib/example-meeting";
+import { SUMMARY_LANGUAGES, type SummaryLanguage } from "@/lib/summary-options";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,12 +41,23 @@ interface CreateMeetingResponse extends ApiErrorResponse {
 interface UploadUrlResponse extends ApiErrorResponse {
   uploadUrl: string;
 }
+interface SummaryTemplate {
+  id: string;
+  name: string;
+}
+interface SummaryTemplatesResponse {
+  templates?: SummaryTemplate[];
+}
 
 export default function UploadPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("upload");
   const [title, setTitle] = useState("");
   const [language, setLanguage] = useState("en");
+  const [privateNotes, setPrivateNotes] = useState("");
+  const [summaryTemplateId, setSummaryTemplateId] = useState("");
+  const [summaryLanguage, setSummaryLanguage] = useState<SummaryLanguage>("match");
+  const [summaryTemplates, setSummaryTemplates] = useState<SummaryTemplate[]>([]);
   const [pastedText, setPastedText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -70,6 +82,28 @@ export default function UploadPage() {
     setTitle(EXAMPLE_MEETING.title);
     setPastedText(EXAMPLE_MEETING.transcript);
     setExampleLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/summary-templates")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: SummaryTemplatesResponse | null) => {
+        if (!cancelled && data && Array.isArray(data.templates)) {
+          setSummaryTemplates(
+            data.templates.filter(
+              (template) =>
+                typeof template?.id === "string" && typeof template?.name === "string",
+            ),
+          );
+        }
+      })
+      .catch(() => {
+        // The implicit default remains available when custom templates cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -210,6 +244,9 @@ export default function UploadPage() {
           sourceType: mode,
           language,
           pastedTranscript: pastedText.trim(),
+          privateNotes: privateNotes.trim() || null,
+          summaryTemplateId: summaryTemplateId || null,
+          summaryLanguage,
         };
         const res = await fetch("/api/meetings", {
           method: "POST",
@@ -271,6 +308,9 @@ export default function UploadPage() {
             language,
             contentType: file.type,
             size: file.size,
+            privateNotes: privateNotes.trim() || null,
+            summaryTemplateId: summaryTemplateId || null,
+            summaryLanguage,
           };
           const res = await fetch("/api/meetings", {
             method: "POST",
@@ -485,6 +525,70 @@ export default function UploadPage() {
                 />
               </div>
             )}
+
+            <details className="border-y border-border py-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-ui-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <span>Private notes & summary</span>
+                <span className="text-meta font-normal text-muted-foreground">Optional</span>
+              </summary>
+              <div className="mt-5 space-y-5">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="summary-template" className="block text-ui-sm font-medium text-foreground">Summary template</label>
+                    <div className="relative mt-2">
+                      <select
+                        id="summary-template"
+                        value={summaryTemplateId}
+                        onChange={(e) => setSummaryTemplateId(e.target.value)}
+                        className="h-11 w-full appearance-none rounded-sm border border-input bg-background px-3 pr-9 text-ui text-foreground shadow-none outline-none transition-colors hover:border-ring/60 focus:border-ring focus:ring-[3px] focus:ring-ring/24 sm:h-10 sm:text-ui-sm dark:bg-input/32"
+                      >
+                        <option value="">Default (Key Points / Decisions / Next Steps)</option>
+                        {summaryTemplates.map((template) => (
+                          <option key={template.id} value={template.id}>{template.name}</option>
+                        ))}
+                      </select>
+                      <svg className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                        <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="summary-language" className="block text-ui-sm font-medium text-foreground">Summary language</label>
+                    <div className="relative mt-2">
+                      <select
+                        id="summary-language"
+                        value={summaryLanguage}
+                        onChange={(e) => setSummaryLanguage(e.target.value as SummaryLanguage)}
+                        className="h-11 w-full appearance-none rounded-sm border border-input bg-background px-3 pr-9 text-ui text-foreground shadow-none outline-none transition-colors hover:border-ring/60 focus:border-ring focus:ring-[3px] focus:ring-ring/24 sm:h-10 sm:text-ui-sm dark:bg-input/32"
+                      >
+                        {SUMMARY_LANGUAGES.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                      <svg className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                        <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="private-notes" className="block text-ui-sm font-medium text-foreground">Private notes</label>
+                  <Textarea
+                    id="private-notes"
+                    value={privateNotes}
+                    onChange={(e) => setPrivateNotes(e.target.value)}
+                    placeholder="For example: Emphasise pricing objections and exact numbers."
+                    maxLength={10000}
+                    rows={4}
+                    aria-describedby="private-notes-visibility"
+                    className="mt-2 rounded-sm [&_textarea]:field-sizing-fixed [&_textarea]:h-28 [&_textarea]:min-h-28 [&_textarea]:resize-y [&_textarea]:leading-relaxed"
+                  />
+                  <p id="private-notes-visibility" className="mt-2 text-meta leading-relaxed text-muted-foreground">
+                    Private notes guide selection and emphasis only. They are excluded from public shares and exports, and are sent to the configured AI provider when used.
+                  </p>
+                </div>
+              </div>
+            </details>
 
             {error && (
               <Alert variant="error" className="leading-relaxed">
