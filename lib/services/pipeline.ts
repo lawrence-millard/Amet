@@ -23,9 +23,18 @@ export async function claimJob(meetingId: string) {
     UPDATE processing_jobs
     SET status = 'running', started_at = NOW(), updated_at = NOW()
     WHERE id = (
-      SELECT id FROM processing_jobs
-      WHERE meeting_id = ${meetingId}::uuid AND status = 'pending'
-      ORDER BY created_at ASC
+      SELECT candidate.id FROM processing_jobs candidate
+      WHERE candidate.meeting_id = ${meetingId}::uuid AND candidate.status = 'pending'
+        AND (
+          candidate.job_type <> 'action_items'
+          OR EXISTS (
+            SELECT 1 FROM processing_jobs summary
+            WHERE summary.meeting_id = candidate.meeting_id
+              AND summary.job_type = 'summary'
+              AND summary.status = 'completed'
+          )
+        )
+      ORDER BY candidate.created_at ASC
       LIMIT 1
       FOR UPDATE SKIP LOCKED
     )
@@ -82,9 +91,18 @@ async function claimAnyJob() {
     UPDATE processing_jobs
     SET status = 'running', started_at = NOW(), updated_at = NOW()
     WHERE id = (
-      SELECT id FROM processing_jobs
-      WHERE status = 'pending'
-      ORDER BY created_at ASC
+      SELECT candidate.id FROM processing_jobs candidate
+      WHERE candidate.status = 'pending'
+        AND (
+          candidate.job_type <> 'action_items'
+          OR EXISTS (
+            SELECT 1 FROM processing_jobs summary
+            WHERE summary.meeting_id = candidate.meeting_id
+              AND summary.job_type = 'summary'
+              AND summary.status = 'completed'
+          )
+        )
+      ORDER BY candidate.created_at ASC
       LIMIT 1
       FOR UPDATE SKIP LOCKED
     )
