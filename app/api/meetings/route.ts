@@ -9,6 +9,9 @@ import { storage, uploadLimitBytes } from "@/lib/services";
 import { createPastedMeeting } from "@/lib/services/meeting-creation";
 import { v4 as uuid } from "uuid";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 const SUPPORTED_TYPES = [
   "audio/mpeg",
   "audio/mp4",

@@ -41,6 +41,12 @@ function pasteInput(meetingId: string, userId: string) {
   };
 }
 
+test("the create route gives its post-response drain a 60-second budget", async () => {
+  const route = await import("../app/api/meetings/route.ts");
+  assert.equal(route.runtime, "nodejs");
+  assert.equal(route.maxDuration, 60);
+});
+
 test("paste creation commits one initial stage and schedules its drain", { skip: skipDb }, async () => {
   const { db, schema, user } = await createUser();
   const meetingId = crypto.randomUUID();
