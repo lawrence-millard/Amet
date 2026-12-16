@@ -106,7 +106,7 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             placeholder="you@company.com"
             onFocus={trackEngage}
             onInput={trackEngage}
-            className="mt-2 rounded-xl [&_input]:h-11 [&_input]:sm:h-10"
+            className="mt-2 rounded-none border-0 border-b bg-transparent shadow-none before:hidden dark:bg-transparent [&_input]:h-10 [&_input]:px-0 [&_input]:sm:h-10"
           />
         </div>
         <div>
@@ -122,7 +122,7 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
             placeholder="Alex"
             onFocus={trackEngage}
             onInput={trackEngage}
-            className="mt-2 rounded-xl [&_input]:h-11 [&_input]:sm:h-10"
+            className="mt-2 rounded-none border-0 border-b bg-transparent shadow-none before:hidden dark:bg-transparent [&_input]:h-10 [&_input]:px-0 [&_input]:sm:h-10"
           />
         </div>
       </div>
@@ -130,7 +130,7 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
         type="submit"
         loading={submitting}
         size="xl"
-        className="mt-4 h-11 w-full rounded-full sm:h-11"
+        className="mt-5 h-11 w-full rounded-sm sm:h-11"
       >
         {submitting ? "Joining…" : "Join the waitlist"}
       </Button>
