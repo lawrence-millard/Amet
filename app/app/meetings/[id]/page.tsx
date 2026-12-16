@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { CardPanel } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
+import { readApiError } from "@/lib/client-response";
+import { createRequestGate } from "@/lib/request-gate";
 
 interface MeetingData {
   meeting: {
@@ -94,9 +96,13 @@ export default function MeetingDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("summary");
   const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const dataGate = useRef(createRequestGate());
 
   // Ask state
   const [askQuestion, setAskQuestion] = useState("");
@@ -120,62 +126,82 @@ export default function MeetingDetailPage() {
   const [savingAction, setSavingAction] = useState(false);
 
   const fetchData = useCallback(async () => {
+    const request = dataGate.current.begin();
     try {
       const res = await fetch(`/api/meetings/${id}`);
+      if (!dataGate.current.isCurrent(request)) return;
       if (!res.ok) {
         if (res.status === 404) setError("Meeting not found.");
         else setError("Failed to load meeting.");
         return;
       }
       const json = await res.json();
+      if (!dataGate.current.isCurrent(request)) return;
       setData(json);
       setError(null);
     } catch {
-      setError("Failed to load meeting.");
+      if (dataGate.current.isCurrent(request)) setError("Failed to load meeting.");
     } finally {
-      setLoading(false);
+      if (dataGate.current.isCurrent(request)) setLoading(false);
     }
   }, [id]);
 
   useEffect(() => {
-    fetchData();
+    const gate = dataGate.current;
+    void fetchData();
+    return () => {
+      gate.begin();
+    };
   }, [fetchData]);
 
-  // Poll when processing (worker handles the actual work)
+  const meetingStatus = data?.meeting.status;
+
   useEffect(() => {
-    if (!data) return;
-    const status = data.meeting.status;
-    if (status === "uploaded" || status === "processing") {
-      const interval = setInterval(fetchData, 3000);
-      return () => clearInterval(interval);
-    }
-  }, [data, fetchData]);
+    if (meetingStatus !== "uploaded" && meetingStatus !== "processing") return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      await fetchData();
+      if (!cancelled) timer = setTimeout(poll, 3000);
+    };
+    timer = setTimeout(poll, 3000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [meetingStatus, fetchData]);
 
   const handleRetry = async () => {
     setRetrying(true);
+    setRetryError(null);
     try {
-      await fetch(`/api/meetings/${id}/retry`, { method: "POST" });
+      const res = await fetch(`/api/meetings/${id}/retry`, { method: "POST" });
+      if (!res.ok) throw new Error(await readApiError(res, "Failed to retry processing."));
       await fetchData();
-    } catch {
-      // ignore
+    } catch (cause) {
+      setRetryError(cause instanceof Error ? cause.message : "Failed to retry processing.");
+    } finally {
+      setRetrying(false);
     }
-    setRetrying(false);
   };
 
   const handleToggleAction = async (actionId: string, done: boolean) => {
+    setActionError(null);
     try {
       const res = await fetch(`/api/meetings/${id}/actions/${actionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ done: !done }),
       });
-      if (res.ok) fetchData();
-    } catch {
-      // ignore
+      if (!res.ok) throw new Error(await readApiError(res, "Failed to update the action item."));
+      await fetchData();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Failed to update the action item.");
     }
   };
 
   const startEditAction = (action: MeetingData["actions"][number]) => {
+    setActionError(null);
     setEditingActionId(action.id);
     setEditDescription(action.description);
     setEditOwner(action.ownerHint ?? "");
@@ -184,6 +210,7 @@ export default function MeetingDetailPage() {
   const handleSaveAction = async (actionId: string) => {
     if (!editDescription.trim()) return;
     setSavingAction(true);
+    setActionError(null);
     try {
       const res = await fetch(`/api/meetings/${id}/actions/${actionId}`, {
         method: "PATCH",
@@ -193,27 +220,25 @@ export default function MeetingDetailPage() {
           ownerHint: editOwner.trim(),
         }),
       });
-      if (res.ok) {
-        setEditingActionId(null);
-        fetchData();
-      }
-    } catch {
-      // ignore
+      if (!res.ok) throw new Error(await readApiError(res, "Failed to save the action item."));
+      setEditingActionId(null);
+      await fetchData();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Failed to save the action item.");
+    } finally {
+      setSavingAction(false);
     }
-    setSavingAction(false);
   };
 
   const handleDelete = async () => {
     setDeleting(true);
+    setDeleteError(null);
     try {
       const res = await fetch(`/api/meetings/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        router.push("/app");
-      } else {
-        setError("Failed to delete meeting.");
-      }
-    } catch {
-      setError("Failed to delete meeting.");
+      if (!res.ok) throw new Error(await readApiError(res, "Failed to delete meeting."));
+      router.push("/app");
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : "Failed to delete meeting.");
     } finally {
       setDeleting(false);
     }
@@ -264,6 +289,7 @@ export default function MeetingDetailPage() {
     const el = document.getElementById(`seg-${segmentId}`);
     if (!el) return false;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus({ preventScroll: true });
     if (highlightedRef.current !== segmentId) {
       setHighlightedSegment(segmentId);
       highlightedRef.current = segmentId;
@@ -304,6 +330,11 @@ export default function MeetingDetailPage() {
 
   const activateTab = (next: Tab) => {
     setTab(next);
+  };
+
+  const focusTab = (next: Tab) => {
+    activateTab(next);
+    window.setTimeout(() => tabRefs.current[TABS_KEYS[next]]?.focus(), 0);
   };
 
   const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
@@ -392,6 +423,7 @@ export default function MeetingDetailPage() {
             <div className="min-w-0 flex-1">
               <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusBadge status={meeting.status} />
+                <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">Meeting status: {statusAnnouncement(meeting.status)}</span>
                 <span className="font-mono text-meta text-muted-foreground">{meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}</span>
               </div>
               <h1 className="break-words font-heading text-[2.5rem] leading-[1.04] tracking-[-0.045em] text-foreground sm:text-[3rem]">{meeting.title}</h1>
@@ -411,7 +443,7 @@ export default function MeetingDetailPage() {
                   <MenuItem onClick={() => handleExport("pdf")}>PDF <span className="ms-auto text-meta text-muted-foreground">.pdf</span></MenuItem>
                 </MenuPopup>
               </Menu>
-              <Button variant="ghost" size="lg" onClick={() => setConfirmDelete(true)} aria-label="Delete meeting" className="text-muted-foreground hover:text-destructive-foreground">
+              <Button variant="ghost" size="lg" onClick={() => { setDeleteError(null); setConfirmDelete(true); }} aria-label="Delete meeting" className="text-muted-foreground hover:text-destructive-foreground">
                 <TrashIcon /><span className="max-sm:inline sm:hidden">Delete</span>
               </Button>
             </div>
@@ -464,6 +496,7 @@ export default function MeetingDetailPage() {
               {jobs.filter((j) => j.status === "failed").map((j) => (
                 <p key={j.id} className="mt-1">{JOB_LABELS[j.jobType] ?? j.jobType}: {j.lastError ?? "Unknown error"}</p>
               ))}
+              {retryError && <p className="mt-2" role="alert">{retryError}</p>}
               <Button variant="destructive-outline" size="sm" onClick={handleRetry} loading={retrying} className="mt-1 w-fit">{retrying ? "Retrying…" : "Retry processing"}</Button>
             </AlertDescription>
           </Alert>
@@ -506,7 +539,7 @@ export default function MeetingDetailPage() {
                           meetingId={meeting.id}
                           onAsk={() => { setTab("ask"); window.setTimeout(() => askInputRef.current?.focus(), 0); }}
                           onSearch={() => router.push("/app?focus=search")}
-                          onActions={() => setTab("actions")}
+                          onActions={() => focusTab("actions")}
                         />
                       )}
                       <article className="mx-auto max-w-reading">
@@ -543,7 +576,7 @@ export default function MeetingDetailPage() {
                           const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
                           const showSpeaker = label !== null && label !== prevLabel;
                           return (
-                            <div key={seg.id} id={`seg-${seg.id}`} className={`-mx-3 flex gap-3 border-l-2 px-3 py-5 sm:gap-4 ${highlightedSegment === seg.id ? "border-primary bg-accent" : "border-transparent"}`}>
+                            <div key={seg.id} id={`seg-${seg.id}`} tabIndex={-1} className={`-mx-3 flex gap-3 border-l-2 px-3 py-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 ${highlightedSegment === seg.id ? "border-primary bg-accent" : "border-transparent"}`}>
                               <span className="mt-1 w-11 shrink-0 font-mono text-meta tabular-nums text-muted-foreground">{formatTime(seg.startTimeSeconds)}</span>
                               <div className="min-w-0">
                                 {showSpeaker && <p className="text-ui-sm font-semibold text-foreground">{label}</p>}
@@ -568,6 +601,11 @@ export default function MeetingDetailPage() {
                         <h2 className="text-ui-sm font-semibold text-foreground">Action items</h2>
                         <span className="text-meta text-muted-foreground">{openActions} open · {actions.length} total</span>
                       </div>
+                      {actionError && (
+                        <Alert variant="error" className="mb-4">
+                          <AlertDescription className="text-destructive-foreground">{actionError}</AlertDescription>
+                        </Alert>
+                      )}
                       <ul className="border-t border-foreground">
                         {actions.map((a) => (
                           <li key={a.id} className={`flex items-start gap-3 border-b border-border py-4 ${a.done ? "opacity-60" : ""}`}>
@@ -576,7 +614,7 @@ export default function MeetingDetailPage() {
                                 type="button"
                                 role="checkbox"
                                 aria-checked={a.done}
-                                aria-label={a.done ? "Mark as not done" : "Mark as done"}
+                                aria-label={`${a.done ? "Mark as not done" : "Mark as done"}: ${a.description}`}
                                 onClick={() => handleToggleAction(a.id, a.done)}
                                 className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${a.done ? "border-primary bg-primary" : "border-input bg-card hover:border-ring"}`}
                               >
@@ -669,6 +707,13 @@ export default function MeetingDetailPage() {
             <AlertDialogTitle>Delete this meeting?</AlertDialogTitle>
             <AlertDialogDescription className="leading-relaxed">“{meeting.title}” and its audio, transcript, summary, and action items will be permanently deleted. This cannot be undone.</AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError && (
+            <div className="px-6 pb-5">
+              <Alert variant="error">
+                <AlertDescription className="text-destructive-foreground">{deleteError}</AlertDescription>
+              </Alert>
+            </div>
+          )}
           <AlertDialogFooter>
             <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</Button>
             <Button variant="destructive" onClick={handleDelete} loading={deleting}>{deleting ? "Deleting…" : "Delete meeting"}</Button>
@@ -687,6 +732,12 @@ function PanelEmpty({ title, description }: { title: string; description: string
       <p className="mx-auto mt-2 max-w-sm text-ui-sm leading-relaxed text-muted-foreground">{description}</p>
     </div>
   );
+}
+
+function statusAnnouncement(status: string) {
+  if (status === "completed") return "Ready";
+  if (status === "awaiting_upload") return "Waiting for upload";
+  return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 function formatDate(value: string) {
