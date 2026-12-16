@@ -423,8 +423,8 @@ export default function MeetingDetailPage() {
             <InfoIcon />
             <AlertTitle>Waiting for the audio upload</AlertTitle>
             <AlertDescription className="leading-relaxed">
-              The audio upload did not finish, so processing has not started. Nothing is lost — start again from New meeting and pick the same recording, or delete this meeting if you no longer need it.
-              <Button variant="outline" size="sm" onClick={() => router.push("/app/upload")} className="mt-1 w-fit">Upload the recording again</Button>
+              The audio upload did not finish, so processing has not started. Choose Upload the recording again to reuse this meeting, or delete it if you no longer need it.
+              <Button variant="outline" size="sm" onClick={() => router.push(`/app/upload?resume=${encodeURIComponent(meeting.id)}`)} className="mt-1 w-fit">Upload the recording again</Button>
             </AlertDescription>
           </Alert>
         )}
