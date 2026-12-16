@@ -26,6 +26,7 @@ async function cleanup(
   userId: string,
 ) {
   if (meetingIds.length > 0) {
+    await db.delete(schema.meetingShares).where(inArray(schema.meetingShares.meetingId, meetingIds));
     await db.delete(schema.qaEntries).where(inArray(schema.qaEntries.meetingId, meetingIds));
     await db.delete(schema.actionItems).where(inArray(schema.actionItems.meetingId, meetingIds));
     await db.delete(schema.summaries).where(inArray(schema.summaries.meetingId, meetingIds));
@@ -33,6 +34,7 @@ async function cleanup(
     await db.delete(schema.processingJobs).where(inArray(schema.processingJobs.meetingId, meetingIds));
     await db.delete(schema.meetings).where(inArray(schema.meetings.id, meetingIds));
   }
+  await db.delete(schema.summaryTemplates).where(eq(schema.summaryTemplates.userId, userId));
   await db.delete(schema.users).where(eq(schema.users.id, userId));
 }
 
@@ -62,12 +64,21 @@ async function addChildren(
     answer: "Answer",
     citations: [],
   });
+  await db.insert(schema.meetingShares).values({
+    meetingId,
+    tokenHash: crypto.randomUUID(),
+  });
 }
 
 test("account purge removes every owned row and recording", { skip: skipDb }, async () => {
   const { db, schema, user } = await createUser();
   const meetingIds = [crypto.randomUUID(), crypto.randomUUID()];
   const audioKey = `users/${user.id}/meetings/${meetingIds[0]}/audio.mp3`;
+  const [template] = await db.insert(schema.summaryTemplates).values({
+    userId: user.id,
+    name: "Account purge template",
+    headings: ["Key Points"],
+  }).returning();
   await db.insert(schema.meetings).values([
     {
       id: meetingIds[0],
@@ -75,6 +86,8 @@ test("account purge removes every owned row and recording", { skip: skipDb }, as
       title: "Recording",
       sourceType: "upload",
       audioR2Key: audioKey,
+      privateNotes: "Private recording guidance",
+      summaryTemplateId: template.id,
       status: "completed",
     },
     {
@@ -82,6 +95,8 @@ test("account purge removes every owned row and recording", { skip: skipDb }, as
       userId: user.id,
       title: "Paste",
       sourceType: "paste",
+      privateNotes: "Private paste guidance",
+      summaryTemplateId: template.id,
       status: "completed",
     },
   ]);
@@ -97,6 +112,7 @@ test("account purge removes every owned row and recording", { skip: skipDb }, as
     assert.equal(await db.query.users.findFirst({ where: eq(schema.users.id, user.id) }), undefined);
     assert.equal((await db.query.meetings.findMany({ where: inArray(schema.meetings.id, meetingIds) })).length, 0);
     for (const table of [
+      schema.meetingShares,
       schema.qaEntries,
       schema.actionItems,
       schema.summaries,
@@ -108,6 +124,10 @@ test("account purge removes every owned row and recording", { skip: skipDb }, as
         0,
       );
     }
+    assert.equal(
+      (await db.query.summaryTemplates.findMany({ where: eq(schema.summaryTemplates.userId, user.id) })).length,
+      0,
+    );
     assert.equal(fakeStorage().has(audioKey), false);
   } finally {
     await cleanup(db, schema, meetingIds, user.id);

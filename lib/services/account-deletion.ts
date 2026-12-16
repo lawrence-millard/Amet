@@ -62,6 +62,7 @@ export async function hardDeleteAccount(userId: string): Promise<void> {
           ),
         );
 
+      await tx.delete(schema.meetingShares).where(inArray(schema.meetingShares.meetingId, meetingIds));
       await tx.delete(schema.qaEntries).where(inArray(schema.qaEntries.meetingId, meetingIds));
       await tx.delete(schema.actionItems).where(inArray(schema.actionItems.meetingId, meetingIds));
       await tx.delete(schema.summaries).where(inArray(schema.summaries.meetingId, meetingIds));
@@ -70,6 +71,7 @@ export async function hardDeleteAccount(userId: string): Promise<void> {
       await tx.delete(schema.meetings).where(eq(schema.meetings.userId, userId));
     }
 
+    await tx.delete(schema.summaryTemplates).where(eq(schema.summaryTemplates.userId, userId));
     await tx.delete(schema.users).where(eq(schema.users.id, userId));
   });
 }
