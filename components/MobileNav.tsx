@@ -49,7 +49,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
         aria-expanded={open}
         aria-controls="mobile-site-menu"
         onClick={() => setOpen((current) => !current)}
-        className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted-foreground transition-colors duration-150 ease-out-soft hover:border-border hover:bg-accent hover:text-foreground"
+        className="flex size-9 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:text-foreground"
       >
         <svg
           width="20"
@@ -77,21 +77,20 @@ export function MobileNav({ children }: { children: ReactNode }) {
             setOpen(false);
           }
         }}
-        className="absolute right-0 top-[calc(100%+0.75rem)] w-72 rounded-2xl border border-border bg-card p-3 shadow-overlay"
+        className="absolute right-0 top-[calc(100%+0.5rem)] w-[calc(100vw-2.5rem)] max-w-sm border-y border-border bg-background px-5 py-2 shadow-overlay"
       >
-        <p className="px-3 pb-2 pt-1 font-mono text-meta uppercase tracking-[0.14em] text-muted-foreground">Navigate</p>
-        <nav aria-label="Mobile site" className="grid gap-1">
+        <nav aria-label="Mobile site" className="grid">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="rounded-xl px-3 py-3 text-body font-medium text-muted-foreground no-underline transition-colors duration-150 ease-out-soft hover:bg-accent hover:text-foreground"
+              className="border-b border-border py-3.5 text-body font-medium text-foreground no-underline transition-colors duration-150 ease-out-soft hover:text-muted-foreground"
             >
               {link.label}
             </Link>
           ))}
         </nav>
-        <div className="mt-2 grid gap-2 border-t border-border pt-3">
+        <div className="grid">
           {children}
         </div>
       </div>

@@ -27,7 +27,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
       aria-pressed={theme === "dark"}
-      className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-transparent text-muted-foreground transition-colors duration-150 ease-out-soft hover:border-border hover:bg-accent hover:text-foreground"
+      className="flex size-9 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out-soft hover:text-foreground"
     >
       {theme === "dark" ? <SunIcon /> : <MoonIcon />}
     </button>
