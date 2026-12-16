@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { eq, and, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { processNextJob } from "@/lib/services/pipeline";
+import { advanceMeetingProcessing } from "@/lib/services/pipeline";
 
 export async function POST(
   _request: Request,
@@ -28,54 +28,37 @@ export async function POST(
     );
   }
 
-  // Check if there's a pending job; if not, check if all are done
-  const pendingJob = await db.query.processingJobs.findFirst({
-    where: and(
-      eq(schema.processingJobs.meetingId, id),
-      eq(schema.processingJobs.status, "pending"),
-    ),
-  });
+  const outcome = await advanceMeetingProcessing(meeting);
 
-  if (!pendingJob) {
-    const failedJobs = await db.query.processingJobs.findMany({
-      where: and(
-        eq(schema.processingJobs.meetingId, id),
-        eq(schema.processingJobs.status, "failed"),
-      ),
-    });
-
-    if (failedJobs.length > 0) {
-      return NextResponse.json({
+  if (outcome.kind === "awaiting_upload") {
+    return NextResponse.json(
+      {
         ok: false,
-        error: "Processing has failed. Use retry to requeue.",
-        status: "failed",
-      });
-    }
+        error: "Commit the audio upload before starting processing.",
+        status: outcome.status,
+      },
+      { status: 409 },
+    );
+  }
 
-    // All jobs done — mark meeting as completed
-    await db
-      .update(schema.meetings)
-      .set({ status: "completed", updatedAt: new Date() })
-      .where(eq(schema.meetings.id, id));
-
+  if (outcome.kind === "failed") {
     return NextResponse.json({
-      ok: true,
-      status: "completed",
+      ok: false,
+      error: "Processing has failed. Use retry to requeue.",
+      status: outcome.status,
     });
   }
 
-  const result = await processNextJob(id);
-
-  if (!result) {
+  if (outcome.kind === "processed") {
     return NextResponse.json({
       ok: true,
-      status: meeting.status,
+      job: outcome.job,
+      meetingStatus: outcome.status,
     });
   }
 
   return NextResponse.json({
     ok: true,
-    job: result,
-    meetingStatus: meeting.status,
+    status: outcome.status,
   });
 }
