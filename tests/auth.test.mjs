@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 // Set BASE_URL to run these HTTP integration tests against a running app.
 const skipHttp = !process.env.BASE_URL;
@@ -42,23 +43,22 @@ test("public routes return 200", { skip: skipHttp }, async (t) => {
   });
 });
 
-test("/app redirects unauthenticated users to sign-in", { skip: skipHttp }, async () => {
+test("/app shows signed-out users a card with a sign-in CTA", { skip: skipHttp }, async () => {
   const { status, text } = await get("/app");
 
-  // Clerk's auth.protect() triggers a Next.js RSC redirect. The initial response
-  // is 200 with either a meta refresh tag (non-JS fallback) or an RSC redirect
-  // payload that the browser's JS picks up.
-  const hasRedirect =
-    text.includes('http-equiv="refresh"') &&
-    text.includes("/sign-in");
-  const hasRscRedirect =
-    text.includes("NEXT_REDIRECT") &&
-    text.includes("/sign-in");
-
+  assert.equal(status, 200);
+  // Clerk resolves the signed-out state during hydration, so the raw HTTP
+  // response contains the loading card. Check the client component's shipped
+  // signed-out contract as well as the response's actual sign-in link.
+  const source = readFileSync(
+    new URL("../app/app/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(source.includes('title="Sign in to view your meetings"'));
+  assert.ok(source.includes('render={<Link href="/sign-in" />}'));
   assert.ok(
-    hasRedirect || hasRscRedirect,
-    `Expected a redirect to /sign-in in the response. Status: ${status}. ` +
-    `Has meta refresh: ${hasRedirect}. Has RSC redirect: ${hasRscRedirect}.`,
+    text.includes('href="/sign-in"'),
+    "Expected the signed-out page to link to the custom sign-in page.",
   );
 });
 
