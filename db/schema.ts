@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -28,6 +29,32 @@ export const users = pgTable(
   },
 );
 
+// ─── Summary templates ───────────────────────────────────────────────────────
+
+export const summaryTemplates = pgTable(
+  "summary_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    headings: jsonb("headings").notNull().$type<string[]>(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("summary_templates_user_name_idx").on(
+      t.userId,
+      sql`lower(${t.name})`,
+    ),
+  ],
+);
+
 // ─── Meetings ────────────────────────────────────────────────────────────────
 
 export const meetings = pgTable(
@@ -44,6 +71,12 @@ export const meetings = pgTable(
     audioDurationSeconds: real("audio_duration_seconds"),
     audioSizeBytes: integer("audio_size_bytes"),
     pastedTranscript: text("pasted_transcript"),
+    privateNotes: text("private_notes"),
+    summaryTemplateId: uuid("summary_template_id").references(
+      () => summaryTemplates.id,
+      { onDelete: "set null" },
+    ),
+    summaryLanguage: text("summary_language").notNull().default("match"),
     language: text("language").default("en"),
     status: text("status").notNull().default("uploaded"), // uploaded | processing | completed | failed
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -55,6 +88,26 @@ export const meetings = pgTable(
       .defaultNow(),
   },
   (t) => [index("meetings_user_id_idx").on(t.userId)],
+);
+
+// ─── Meeting shares ──────────────────────────────────────────────────────────
+
+export const meetingShares = pgTable(
+  "meeting_shares",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    includeTranscript: boolean("include_transcript").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (t) => [index("meeting_shares_meeting_id_idx").on(t.meetingId)],
 );
 
 // ─── Processing jobs ─────────────────────────────────────────────────────────

@@ -24,18 +24,37 @@ export interface PassageHit {
   snippet: string;
 }
 
-const MAX_HITS = 50;
-const MAX_HITS_PER_MEETING = 5;
+export const PASSAGE_RETRIEVAL_LIMITS = {
+  maxHits: 50,
+  maxHitsPerMeeting: 5,
+} as const;
+
+const MAX_HITS = PASSAGE_RETRIEVAL_LIMITS.maxHits;
+const MAX_HITS_PER_MEETING = PASSAGE_RETRIEVAL_LIMITS.maxHitsPerMeeting;
+
+export interface PassageRetrievalRequest {
+  /** Internal user id; every query is restricted to this owner's meetings. */
+  userId: string;
+  query: string;
+}
+
+/** Read-only, bounded passage retrieval for search and grounded AI consumers.
+ * Only transcript and summary text are searched; private guidance is excluded. */
+export async function retrievePassages(
+  request: Readonly<PassageRetrievalRequest>,
+): Promise<PassageHit[]> {
+  const q = request.query.trim();
+  if (!q) return [];
+
+  if (q.length < 3) return ilikeSearch(request.userId, q);
+  return ftsSearch(request.userId, q);
+}
 
 export async function searchPassages(
   dbId: string,
   rawQuery: string,
 ): Promise<PassageHit[]> {
-  const q = rawQuery.trim();
-  if (!q) return [];
-
-  if (q.length < 3) return ilikeSearch(dbId, q);
-  return ftsSearch(dbId, q);
+  return retrievePassages({ userId: dbId, query: rawQuery });
 }
 
 async function ftsSearch(dbId: string, q: string): Promise<PassageHit[]> {
