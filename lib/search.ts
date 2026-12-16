@@ -112,7 +112,7 @@ async function ftsSearch(dbId: string, q: string): Promise<PassageHit[]> {
 }
 
 async function ilikeSearch(dbId: string, q: string): Promise<PassageHit[]> {
-  const pattern = `%${q.replace(/%/g, "\\%").replace(/_/g, "\\_")}%`;
+  const pattern = `%${q.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_")}%`;
 
   const segmentRows = await db.execute(sql`
     SELECT * FROM (
