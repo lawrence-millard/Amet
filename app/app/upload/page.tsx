@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useRef, useCallback, useEffect } from "react";
 
 import { EXAMPLE_MEETING } from "@/lib/example-meeting";
@@ -43,6 +43,9 @@ interface UploadUrlResponse extends ApiErrorResponse {
 
 export default function UploadPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resumeParam = searchParams.get("resume");
+  const exampleParam = searchParams.get("example");
   const [mode, setMode] = useState<Mode>("upload");
   const [title, setTitle] = useState("");
   const [language, setLanguage] = useState("en");
@@ -63,12 +66,13 @@ export default function UploadPage() {
   const [maxAudioMB, setMaxAudioMB] = useState<number | null>(25);
   const [exampleLoaded, setExampleLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const previousResume = useRef<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const resume = params.get("resume");
+    const resume = resumeParam;
     if (resume) {
       let cancelled = false;
+      previousResume.current = resume;
       setMode("upload");
       setResumeLoading(true);
       const loadMeeting = async () => {
@@ -100,12 +104,27 @@ export default function UploadPage() {
         cancelled = true;
       };
     }
-    if (params.get("example") !== EXAMPLE_MEETING.slug) return;
-    setMode("paste");
-    setTitle(EXAMPLE_MEETING.title);
-    setPastedText(EXAMPLE_MEETING.transcript);
-    setExampleLoaded(true);
-  }, [router]);
+    const wasResuming = previousResume.current !== null;
+    previousResume.current = null;
+    setResumeId(null);
+    setResumeLoading(false);
+    if (wasResuming) {
+      setMode("upload");
+      setTitle("");
+      setLanguage("en");
+      setPastedText("");
+      setExampleLoaded(false);
+      setFile(null);
+      setError(null);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+    if (exampleParam === EXAMPLE_MEETING.slug) {
+      setMode("paste");
+      setTitle(EXAMPLE_MEETING.title);
+      setPastedText(EXAMPLE_MEETING.transcript);
+      setExampleLoaded(true);
+    }
+  }, [resumeParam, exampleParam, router]);
 
   useEffect(() => {
     let cancelled = false;
