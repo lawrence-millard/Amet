@@ -366,7 +366,7 @@ export default function UploadPage() {
                 type="button"
                 onClick={() => { setMode("upload"); resetError(); }}
                 aria-pressed={mode === "upload"}
-                className={`flex h-11 items-center justify-center gap-2 border-r border-border px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex h-11 items-center justify-center gap-2 border-r border-border px-3 text-ui-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   mode === "upload" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -376,7 +376,7 @@ export default function UploadPage() {
                 type="button"
                 onClick={() => { setMode("paste"); resetError(); }}
                 aria-pressed={mode === "paste"}
-                className={`flex h-11 items-center justify-center gap-2 px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex h-11 items-center justify-center gap-2 px-3 text-ui-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   mode === "paste" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -450,7 +450,7 @@ export default function UploadPage() {
                     onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                     onDragLeave={() => setDragging(false)}
                     onDrop={handleDrop}
-                    className={`group flex cursor-pointer flex-col items-center justify-center border border-dashed px-5 py-10 text-center outline-none transition-all focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/24 ${
+                    className={`group flex cursor-pointer flex-col items-center justify-center border border-dashed px-5 py-10 text-center outline-none focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/24 ${
                       dragging ? "border-primary bg-accent" : "border-input hover:border-ring/70 hover:bg-secondary/30"
                     }`}
                   >
