@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardPanel } from "@/components/ui/card";
+import { CardPanel } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -391,13 +391,11 @@ export default function MeetingDetailPage() {
         <header className="mt-3">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 flex-1">
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <StatusBadge status={meeting.status} />
-                <Badge variant="outline" size="lg" className="rounded-full font-normal text-muted-foreground">
-                  {meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}
-                </Badge>
+                <span className="font-mono text-meta text-muted-foreground">{meeting.sourceType === "paste" ? "Pasted transcript" : "Audio recording"}</span>
               </div>
-              <h1 className="break-words font-heading text-[2rem] font-semibold leading-[1.08] tracking-[-0.035em] text-foreground sm:text-[2.5rem]">{meeting.title}</h1>
+              <h1 className="break-words font-heading text-[2.5rem] leading-[1.04] tracking-[-0.045em] text-foreground sm:text-[3rem]">{meeting.title}</h1>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-sm text-muted-foreground">
                 <span>{formatDate(meeting.createdAt)}</span>
                 {meeting.audioDurationSeconds ? <><span aria-hidden="true">·</span><span className="font-mono text-meta tabular-nums">{formatDuration(meeting.audioDurationSeconds)}</span></> : null}
@@ -406,7 +404,7 @@ export default function MeetingDetailPage() {
 
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:pt-1">
               <Menu>
-                <MenuTrigger render={<Button variant="outline" size="lg" aria-label="Export meeting" />}>
+                <MenuTrigger render={<Button variant="outline" size="lg" aria-label="Export meeting" className="rounded-sm" />}>
                   <DownloadIcon /> Export <ChevronDownIcon />
                 </MenuTrigger>
                 <MenuPopup align="end" className="w-48">
@@ -433,20 +431,20 @@ export default function MeetingDetailPage() {
         )}
 
         {isProcessing && (
-          <Card className="mt-7 overflow-hidden rounded-2xl border-warning/30 bg-warning/4 shadow-none">
-            <CardPanel className="p-5 sm:p-6">
+          <section className="mt-7 border-y border-warning/30 bg-warning/4">
+            <div className="px-4 py-5 sm:px-5">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning-foreground"><ProcessingIcon /></span>
+                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center text-warning-foreground"><ProcessingIcon /></span>
                 <div>
                   <h2 className="text-ui font-semibold text-warning-foreground">Processing your meeting</h2>
                   <p className="mt-1 text-ui-sm leading-relaxed text-muted-foreground">This page updates automatically — you can leave it and come back.</p>
                 </div>
               </div>
-              <ol className="mt-5 grid gap-2 sm:grid-cols-3">
+              <ol className="mt-5 border-t border-warning/20">
                 {sortedJobs.map((j) => (
-                  <li key={j.id} className={`flex items-center gap-2.5 rounded-lg border border-warning/15 bg-card/60 px-3 py-3 text-ui-sm ${j.status === "pending" ? "text-muted-foreground" : "text-foreground"}`}>
+                  <li key={j.id} className={`flex items-center gap-2.5 border-b border-warning/15 py-3 text-ui-sm ${j.status === "pending" ? "text-muted-foreground" : "text-foreground"}`}>
                     <JobStepIcon status={j.status} />
-                    <span>{JOB_LABELS[j.jobType] ?? j.jobType}</span>
+                    <span>{JOB_LABELS[j.jobType] ?? j.jobType}<span className="sr-only"> — {j.status}</span></span>
                   </li>
                 ))}
                 {jobs.length === 0 && <li className="flex items-center gap-2.5 text-ui-sm text-warning-foreground sm:col-span-3"><span className="size-1.5 shrink-0 rounded-full bg-current animate-pulse-soft" aria-hidden="true" />Preparing — waiting for the first worker pass</li>}
@@ -454,16 +452,16 @@ export default function MeetingDetailPage() {
               <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-warning/20" role="progressbar" aria-label="Processing meeting" aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full w-1/3 rounded-full bg-warning animate-progress" />
               </div>
-            </CardPanel>
-          </Card>
+            </div>
+          </section>
         )}
 
         {isProcessing && (
-          <Card className="mt-5 rounded-2xl shadow-none" aria-hidden="true">
-            <CardPanel className="space-y-3">
+          <div className="mt-5 border-b border-border py-5" aria-hidden="true">
+            <div className="space-y-3">
               <Skeleton className="h-5 w-36" /><Skeleton className="h-3.5 w-full" /><Skeleton className="h-3.5 w-11/12" /><Skeleton className="h-3.5 w-2/3" />
-            </CardPanel>
-          </Card>
+            </div>
+          </div>
         )}
 
         {isFailed && (
@@ -481,9 +479,9 @@ export default function MeetingDetailPage() {
         )}
 
         {(meeting.status === "completed" || meeting.status === "failed") && (
-          <Card className="mt-7 overflow-hidden rounded-2xl shadow-card">
-            <div className="overflow-x-auto border-b border-border bg-secondary/25 px-3 sm:px-5" role="tablist" aria-label="Meeting views">
-              <div className="flex min-w-max gap-1">
+          <div className="mt-8 border-y border-border">
+            <div className="overflow-x-auto border-b border-foreground" role="tablist" aria-label="Meeting views">
+              <div className="flex min-w-max gap-2">
                 {tabs.map((t, i) => (
                   <button
                     key={t.key}
@@ -496,7 +494,7 @@ export default function MeetingDetailPage() {
                     tabIndex={tab === t.key ? 0 : -1}
                     onClick={() => activateTab(t.key)}
                     onKeyDown={(e) => handleTabKeyDown(e, i)}
-                    className={`relative flex h-12 shrink-0 items-center gap-1.5 px-3 text-ui-sm font-medium outline-none transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-2 after:rounded-t-full after:transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 ${
+                    className={`relative flex h-12 shrink-0 items-center gap-1.5 px-3 text-ui-sm font-medium outline-none transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 ${
                       tab === t.key ? "text-foreground after:bg-primary" : "text-muted-foreground after:bg-transparent hover:text-foreground"
                     }`}
                   >
@@ -554,7 +552,7 @@ export default function MeetingDetailPage() {
                           const prevLabel = transcript[i - 1]?.speakerLabel ?? null;
                           const showSpeaker = label !== null && label !== prevLabel;
                           return (
-                            <div key={seg.id} id={`seg-${seg.id}`} className={`-mx-3 flex gap-3 rounded-xl px-3 py-5 transition-colors duration-300 sm:gap-4 ${highlightedSegment === seg.id ? "bg-accent ring-1 ring-ring/20" : ""}`}>
+                            <div key={seg.id} id={`seg-${seg.id}`} className={`-mx-3 flex gap-3 border-l-2 px-3 py-5 transition-colors duration-300 sm:gap-4 ${highlightedSegment === seg.id ? "border-primary bg-accent" : "border-transparent"}`}>
                               <span className="mt-1 w-11 shrink-0 font-mono text-meta tabular-nums text-muted-foreground">{formatTime(seg.startTimeSeconds)}</span>
                               <div className="min-w-0">
                                 {showSpeaker && <p className="text-ui-sm font-semibold text-foreground">{label}</p>}
@@ -579,9 +577,9 @@ export default function MeetingDetailPage() {
                         <h2 className="text-ui-sm font-semibold text-foreground">Action items</h2>
                         <span className="text-meta text-muted-foreground">{openActions} open · {actions.length} total</span>
                       </div>
-                      <ul className="space-y-2.5">
+                      <ul className="border-t border-foreground">
                         {actions.map((a) => (
-                          <li key={a.id} className={`flex items-start gap-3 rounded-xl border px-4 py-4 transition-colors ${a.done ? "border-border/60 bg-secondary/25" : "border-border bg-card"}`}>
+                          <li key={a.id} className={`flex items-start gap-3 border-b border-border py-4 transition-colors ${a.done ? "opacity-60" : ""}`}>
                             {editingActionId !== a.id && (
                               <button
                                 type="button"
@@ -589,7 +587,7 @@ export default function MeetingDetailPage() {
                                 aria-checked={a.done}
                                 aria-label={a.done ? "Mark as not done" : "Mark as done"}
                                 onClick={() => handleToggleAction(a.id, a.done)}
-                                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${a.done ? "border-primary bg-primary" : "border-input bg-card hover:border-ring"}`}
+                                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${a.done ? "border-primary bg-primary" : "border-input bg-card hover:border-ring"}`}
                               >
                                 {a.done && <svg viewBox="0 0 12 12" fill="none" aria-hidden="true" className="size-3 text-primary-foreground"><path d="M2.5 6l2.5 2.5L9.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                               </button>
@@ -624,7 +622,7 @@ export default function MeetingDetailPage() {
               <section id="panel-ask" role="tabpanel" aria-labelledby="tab-ask">
                 <CardPanel className="p-5 sm:p-7">
                   <div className="mx-auto max-w-reading">
-                    <div className="rounded-xl bg-secondary/45 p-5">
+                    <div className="border-b border-border pb-6">
                       <h2 className="font-heading text-xl font-semibold text-foreground">Ask the meeting</h2>
                       <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">The answer comes from this transcript only — nothing is invented.</p>
                       <form onSubmit={handleAsk} className="mt-4">
@@ -639,8 +637,8 @@ export default function MeetingDetailPage() {
 
                     {askResult && (
                       <div className="mt-5">
-                        <div className="rounded-xl border border-border bg-card p-5">
-                          <p className="mb-3 text-meta font-medium uppercase tracking-[0.12em] text-muted-foreground">Answer</p>
+                        <div className="border-l border-foreground py-1 pl-5">
+                          <p className="mb-3 font-mono text-meta uppercase tracking-[0.12em] text-muted-foreground">Answer</p>
                           <p className="whitespace-pre-wrap text-ui leading-[1.75] text-foreground">{askResult.answer}</p>
                           {!askResult.answered && <p className="mt-3 text-ui-sm text-muted-foreground">The transcript does not contain this information.</p>}
                         </div>
@@ -648,13 +646,13 @@ export default function MeetingDetailPage() {
                           <div className="mt-5">
                             <h3 className="text-ui-sm font-semibold text-foreground">Citations</h3>
                             <p className="mt-1 text-meta text-muted-foreground">Select a citation to jump to its place in the transcript.</p>
-                            <ul className="mt-3 space-y-2">
+                            <ul className="mt-3 border-t border-border">
                               {askResult.citations.map((c, i) => {
                                 const cited = transcript.find((s) => s.id === c.segmentId);
                                 return (
-                                  <li key={i}>
-                                    <button type="button" onClick={() => jumpToSegment(c.segmentId)} className="group flex w-full items-start gap-3 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-left text-ui-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                                      {cited && <span className="mt-0.5 shrink-0 rounded-md bg-secondary px-2 py-1 font-mono text-meta font-medium tabular-nums text-muted-foreground">{formatTime(cited.startTimeSeconds)}</span>}
+                                  <li key={i} className="border-b border-border">
+                                    <button type="button" onClick={() => jumpToSegment(c.segmentId)} className="group flex w-full items-start gap-3 py-4 text-left text-ui-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                                      {cited && <span className="mt-0.5 shrink-0 font-mono text-meta tabular-nums text-foreground">{formatTime(cited.startTimeSeconds)}</span>}
                                       <span className="line-clamp-2 leading-relaxed">“{c.textSnippet}”</span>
                                       <span className="ms-auto mt-1 shrink-0 text-meta text-muted-foreground group-hover:text-foreground">View →</span>
                                     </button>
@@ -670,7 +668,7 @@ export default function MeetingDetailPage() {
                 </CardPanel>
               </section>
             )}
-          </Card>
+          </div>
         )}
       </div>
 
