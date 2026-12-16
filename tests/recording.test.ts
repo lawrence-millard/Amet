@@ -80,7 +80,14 @@ class MockMediaRecorder {
     this.ondataavailable?.({ data: new Blob([new Uint8Array(bytes)]) });
   }
 
-  fail(): void { this.onerror?.(); }
+  fail(finalBytes = 5): void {
+    this.state = "inactive";
+    queueMicrotask(() => {
+      this.onerror?.();
+      this.emit(finalBytes);
+      this.onstop?.();
+    });
+  }
 }
 
 class MockAudioContext {
@@ -281,7 +288,7 @@ test("recording: ending tab share finishes and preserves captured audio", async 
   assert.ok(shared.tracks.every((track) => track.readyState === "ended"));
 });
 
-test("recording: recorder errors preserve prior chunks and stop tracks", async () => {
+test("recording: recorder errors preserve prior and final chunks in browser event order", async () => {
   resetRecorderMocks();
   const shared = stream(true, true);
   const recorder = new BrowserAudioRecorder({
@@ -291,11 +298,28 @@ test("recording: recorder errors preserve prior chunks and stop tracks", async (
   await recorder.start({ source: "tab", includeMicrophone: false, maxBytes: 1024 });
   latestRecorder().emit(7);
   latestRecorder().fail();
+  await Promise.resolve();
   const result = await recorder.stop();
   assert.equal(result.reason, "recorder-error");
-  assert.equal(result.bytes, 7);
+  assert.equal(result.bytes, 12);
   assert.ok(result.error);
   assert.ok(shared.tracks.every((track) => track.readyState === "ended"));
+});
+
+test("recording: an error before the first periodic chunk still preserves the final chunk", async () => {
+  resetRecorderMocks();
+  const shared = stream(true, true);
+  const recorder = new BrowserAudioRecorder({
+    mediaDevices: { getDisplayMedia: async () => shared.stream } as unknown as MediaDevices,
+    MediaRecorderCtor: MockMediaRecorder as unknown as typeof MediaRecorder,
+  });
+  await recorder.start({ source: "tab", includeMicrophone: false, maxBytes: 1024 });
+  latestRecorder().fail(6);
+  await Promise.resolve();
+  const result = await recorder.stop();
+  assert.equal(result.reason, "recorder-error");
+  assert.equal(result.bytes, 6);
+  assert.equal(result.blob.size, 6);
 });
 
 test("recording: reaching the size cap stops without discarding an oversize blob", async () => {
@@ -325,4 +349,25 @@ test("recording: disposal during page teardown stops active tracks", async () =>
   recorder.dispose();
   assert.equal(recorder.getSnapshot().status, "idle");
   assert.ok(shared.tracks.every((track) => track.readyState === "ended"));
+});
+
+test("recording: disposal before a deferred permission resolves stops late tracks without restarting", async () => {
+  resetRecorderMocks();
+  let resolvePermission!: (stream: MediaStream) => void;
+  const recorder = new BrowserAudioRecorder({
+    mediaDevices: {
+      getUserMedia: () => new Promise<MediaStream>((resolve) => { resolvePermission = resolve; }),
+    } as unknown as MediaDevices,
+    MediaRecorderCtor: MockMediaRecorder as unknown as typeof MediaRecorder,
+  });
+
+  const starting = recorder.start({ source: "microphone", includeMicrophone: true, maxBytes: 1024 });
+  recorder.dispose();
+  const lateMicrophone = stream(true);
+  resolvePermission(lateMicrophone.stream);
+
+  await assert.rejects(starting, /cancelled before it started/);
+  assert.ok(lateMicrophone.tracks.every((track) => track.readyState === "ended"));
+  assert.equal(MockMediaRecorder.instances.length, 0);
+  assert.equal(recorder.getSnapshot().status, "idle");
 });

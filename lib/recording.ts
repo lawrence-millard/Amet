@@ -100,6 +100,7 @@ export class BrowserAudioRecorder {
   private completion: Promise<RecordingResult> | null = null;
   private resolveCompletion: ((result: RecordingResult) => void) | null = null;
   private result: RecordingResult | null = null;
+  private generation = 0;
   private readonly now: () => number;
   private readonly onUpdate?: (snapshot: RecordingSnapshot) => void;
   private readonly onComplete?: (result: RecordingResult) => void;
@@ -147,6 +148,7 @@ export class BrowserAudioRecorder {
       );
     }
 
+    const generation = ++this.generation;
     this.resetForStart(mimeType, options.maxBytes);
     let warning: string | null = null;
 
@@ -162,6 +164,7 @@ export class BrowserAudioRecorder {
           );
         }
         tabStream = await mediaDevices.getDisplayMedia({ video: true, audio: true });
+        this.assertStartCurrent(generation, tabStream);
         this.streams.push(tabStream);
         for (const track of tabStream.getVideoTracks()) track.stop();
         if (tabStream.getAudioTracks().length === 0) {
@@ -188,6 +191,7 @@ export class BrowserAudioRecorder {
               video: false,
               audio: { echoCancellation: true, noiseSuppression: true },
             });
+            this.assertStartCurrent(generation, microphoneStream);
             this.streams.push(microphoneStream);
             this.listenForEndedTracks(microphoneStream);
           } catch (error) {
@@ -204,7 +208,7 @@ export class BrowserAudioRecorder {
       ) {
         warning = "This browser cannot mix the two sources. Recording tab audio only.";
       }
-      const outputStream = await this.createOutputStream(tabStream, microphoneStream);
+      const outputStream = this.createOutputStream(tabStream, microphoneStream);
       const recorder = new MediaRecorderCtor(outputStream, {
         mimeType,
         audioBitsPerSecond: RECORDING_AUDIO_BIT_RATE,
@@ -244,10 +248,12 @@ export class BrowserAudioRecorder {
       this.emitUpdate();
       return { warning };
     } catch (error) {
-      this.cleanupMedia();
-      this.status = "idle";
-      this.startedAt = null;
-      this.emitUpdate();
+      if (generation === this.generation) {
+        this.cleanupMedia();
+        this.status = "idle";
+        this.startedAt = null;
+        this.emitUpdate();
+      }
       throw this.normalizeStartError(error, options.source);
     }
   }
@@ -277,8 +283,7 @@ export class BrowserAudioRecorder {
     if (!this.stopRequested) {
       this.stopReason = reason;
       this.stopRequested = true;
-      if (this.recorder.state === "inactive") this.finishStop();
-      else {
+      if (this.recorder.state !== "inactive") {
         try {
           this.recorder.stop();
         } catch {
@@ -290,6 +295,7 @@ export class BrowserAudioRecorder {
   }
 
   dispose(): void {
+    this.generation += 1;
     this.stopRequested = true;
     if (this.recorder && this.recorder.state !== "inactive") {
       try {
@@ -308,10 +314,10 @@ export class BrowserAudioRecorder {
     this.startedAt = null;
   }
 
-  private async createOutputStream(
+  private createOutputStream(
     tabStream: MediaStream | null,
     microphoneStream: MediaStream | null,
-  ): Promise<MediaStream> {
+  ): MediaStream {
     if (!tabStream || !microphoneStream) {
       return (tabStream ?? microphoneStream) as MediaStream;
     }
@@ -402,6 +408,14 @@ export class BrowserAudioRecorder {
 
   private emitUpdate(): void {
     this.onUpdate?.(this.getSnapshot());
+  }
+
+  private assertStartCurrent(generation: number, lateStream: MediaStream): void {
+    if (generation === this.generation) return;
+    for (const track of lateStream.getTracks()) {
+      if (track.readyState !== "ended") track.stop();
+    }
+    throw new RecordingError("Recording was cancelled before it started.", "recorder-error");
   }
 
   private normalizeStartError(error: unknown, source: RecordingSource): Error {
