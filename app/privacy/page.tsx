@@ -179,10 +179,16 @@ export default function PrivacyPage() {
 
           <Section title="The waitlist">
             <p className="text-body leading-relaxed text-muted-foreground">
-              The only data the public website collects is the email address
-              (and optional name) you submit to the waitlist. It is used solely
-              to tell you when the first release is ready, and it is removed on
-              request.
+              The only personal data the public website collects is the email
+              address (and optional name) you submit to the waitlist. It is used
+              solely to tell you when the first release is ready, and it is
+              removed on request.
+            </p>
+            <p className="text-body leading-relaxed text-muted-foreground">
+              The public site separately records waitlist funnel events (view,
+              call-to-action click, submission, success, or error) with a source
+              label and timestamp. Waitlist entries also include their source.
+              These event records do not contain meeting content.
             </p>
           </Section>
 
