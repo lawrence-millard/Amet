@@ -23,7 +23,7 @@ const steps = [
   {
     number: "02",
     title: "Read the meeting",
-    body: "Minutes later you have a structured summary: key points, decisions, and action items with suggested owners — each traceable to the moment it was said.",
+    body: "Minutes later you have a structured summary: key points, decisions, and action items with suggested owners, ready to review against the transcript.",
   },
   {
     number: "03",

@@ -518,7 +518,7 @@ export default function MeetingDetailPage() {
                         ))}
                         {summary.generatedAt && (
                           <p className="mt-8 border-t border-border pt-5 text-meta leading-relaxed text-muted-foreground">
-                            Summary generated {formatGenerated(summary.generatedAt)} — grounded in the transcript, with nothing added.
+                            Summary generated {formatGenerated(summary.generatedAt)}. Review the generated text against the transcript.
                           </p>
                         )}
                       </article>
@@ -615,7 +615,7 @@ export default function MeetingDetailPage() {
                   <div className="mx-auto max-w-reading">
                     <div className="border-b border-border pb-6">
                       <h2 className="font-heading text-xl font-semibold text-foreground">Ask the meeting</h2>
-                      <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">The answer comes from this transcript only — nothing is invented.</p>
+                      <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">Answers use this transcript and include citations when available. Check the source passages.</p>
                       <form onSubmit={handleAsk} className="mt-4">
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <Input ref={askInputRef} type="text" value={askQuestion} onChange={(e) => setAskQuestion(e.target.value)} placeholder="What was decided about the Q4 roadmap?" aria-label="Question about this meeting" disabled={askLoading} size="lg" className="h-11 flex-1 sm:h-10" />

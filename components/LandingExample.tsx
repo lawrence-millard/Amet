@@ -99,7 +99,7 @@ export function LandingExample() {
             <p>“Existing customers keep 12 dollars for two billing cycles. That is the decision.” <span className="text-muted-foreground">— Felix</span></p>
           </div>
         </div>
-        <p className="mt-4 text-meta leading-relaxed text-muted-foreground">Every answer points back to the exact passage. Nothing added.</p>
+        <p className="mt-4 text-meta leading-relaxed text-muted-foreground">Answers include source passages you can check.</p>
       </div>
     </figure>
   );
