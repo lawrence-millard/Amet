@@ -84,6 +84,7 @@ export async function DELETE() {
   // 4. Purge all child rows for all user meetings
   if (meetingIds.length > 0) {
     for (const mid of meetingIds) {
+      await db.delete(schema.meetingShares).where(eq(schema.meetingShares.meetingId, mid));
       await db.delete(schema.qaEntries).where(eq(schema.qaEntries.meetingId, mid));
       await db.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, mid));
       await db.delete(schema.summaries).where(eq(schema.summaries.meetingId, mid));
@@ -99,7 +100,8 @@ export async function DELETE() {
     }
   }
 
-  // 6. Delete the user row
+  // 6. Delete reusable templates, then the user row
+  await db.delete(schema.summaryTemplates).where(eq(schema.summaryTemplates.userId, dbId));
   await db.delete(schema.users).where(eq(schema.users.id, dbId));
 
   // 7. Delete the Clerk user

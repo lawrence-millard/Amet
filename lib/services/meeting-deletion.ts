@@ -52,6 +52,7 @@ export async function hardDeleteMeeting({
         ),
       );
 
+    await tx.delete(schema.meetingShares).where(eq(schema.meetingShares.meetingId, meetingId));
     await tx.delete(schema.qaEntries).where(eq(schema.qaEntries.meetingId, meetingId));
     await tx.delete(schema.actionItems).where(eq(schema.actionItems.meetingId, meetingId));
     await tx.delete(schema.summaries).where(eq(schema.summaries.meetingId, meetingId));
