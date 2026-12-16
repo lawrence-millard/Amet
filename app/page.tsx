@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LandingExample } from "@/components/LandingExample";
+import { MeetingDither } from "@/components/MeetingDither";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { WaitlistCtaLink } from "@/components/WaitlistCtaLink";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -66,32 +67,44 @@ export default function Home() {
       </a>
       <SiteHeader />
       <main id="main" className="flex-1">
-        <section id="waitlist" className="scroll-mt-20 border-b border-border" aria-labelledby="hero-heading">
-          <div className="mx-auto max-w-app px-5 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-10 lg:px-10 lg:pb-20">
+        <section className="relative isolate overflow-hidden border-b border-border" aria-labelledby="hero-heading">
+          <MeetingDither className="absolute inset-0 -z-10" />
+          <div className="mx-auto max-w-app px-5 pb-16 pt-8 sm:px-6 sm:pb-20 sm:pt-10 lg:px-10">
             <div className="flex items-center justify-between gap-4 border-b border-border pb-4 font-mono text-meta uppercase tracking-[0.14em] text-muted-foreground">
               <p>Amet / Meeting memory</p>
-              <p className="flex items-center gap-2"><span className="size-1.5 bg-success" aria-hidden="true" />In development</p>
+              <p>In development</p>
             </div>
-            <div className="mt-9 grid gap-12 lg:grid-cols-12 lg:gap-10">
-              <div className="lg:col-span-6">
-                <h1 id="hero-heading" className="font-heading text-[clamp(2.75rem,10vw,4.25rem)] leading-[0.98] tracking-[-0.045em] text-foreground">
-                  <span className="block">What was said,</span>{" "}
-                  <span className="block sm:pl-[5%]">what was decided,</span>{" "}
-                  <span className="block">what happens next.</span>
-                </h1>
-                <p className="mt-7 max-w-lg text-lead leading-relaxed text-muted-foreground">
-                  Amet turns your meeting recordings into structured summaries,
-                  action items, and answers with citations — so the decisions from
-                  your real meetings stay useful.
-                </p>
-                <div className="mt-8 max-w-md">
-                  <p className="border-b border-foreground pb-3 font-mono text-meta uppercase tracking-[0.14em] text-foreground">First release / Waitlist</p>
-                  <div className="mt-5"><WaitlistForm /></div>
-                </div>
-              </div>
-              <div className="lg:col-span-6 lg:pl-2">
-                <LandingExample />
-              </div>
+            <div className="mx-auto mt-12 max-w-5xl text-center sm:mt-16">
+              <h1 id="hero-heading" className="font-heading text-[clamp(3rem,8vw,6.5rem)] leading-[0.94] tracking-[-0.05em] text-foreground">
+                <span className="block">What was said,</span>{" "}
+                <span className="block">what was decided,</span>{" "}
+                <span className="block">what happens next.</span>
+              </h1>
+              <p className="mx-auto mt-7 max-w-xl text-lead leading-relaxed text-muted-foreground">
+                Amet turns your meeting recordings into structured summaries,
+                action items, and answers with citations — so the decisions from
+                your real meetings stay useful.
+              </p>
+              <WaitlistCtaLink source="landing-hero" className="mt-8 inline-flex min-h-11 items-center rounded-full bg-primary px-6 py-3 text-ui font-medium text-primary-foreground no-underline transition-colors hover:bg-primary/85">
+                Join the waitlist
+              </WaitlistCtaLink>
+            </div>
+            <div className="mx-auto mt-14 max-w-3xl border border-border bg-background/95 px-5 py-6 text-left shadow-raised backdrop-blur-sm sm:mt-20 sm:px-7">
+              <LandingExample />
+            </div>
+          </div>
+        </section>
+
+        <section id="waitlist" className="scroll-mt-20 border-b border-border" aria-labelledby="waitlist-heading">
+          <div className="mx-auto grid max-w-app gap-10 px-5 py-16 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-8 lg:px-10">
+            <div className="lg:col-span-5">
+              <p className="font-mono text-meta uppercase tracking-[0.14em] text-muted-foreground">First release / Waitlist</p>
+              <h2 id="waitlist-heading" className="mt-4 max-w-md font-heading text-[clamp(2.5rem,5vw,3.75rem)] leading-[1.04] tracking-[-0.035em] text-foreground">
+                Be first in when Amet opens.
+              </h2>
+            </div>
+            <div className="max-w-md lg:col-span-6 lg:col-start-7">
+              <WaitlistForm />
             </div>
           </div>
         </section>
