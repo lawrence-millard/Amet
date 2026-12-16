@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useRef, useCallback, useEffect } from "react";
 
 import { EXAMPLE_MEETING } from "@/lib/example-meeting";
@@ -43,6 +43,9 @@ interface UploadUrlResponse extends ApiErrorResponse {
 
 export default function UploadPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resumeParam = searchParams.get("resume");
+  const exampleParam = searchParams.get("example");
   const [mode, setMode] = useState<Mode>("upload");
   const [title, setTitle] = useState("");
   const [language, setLanguage] = useState("en");
@@ -56,21 +59,72 @@ export default function UploadPage() {
   // A meeting whose audio upload failed stays in 'awaiting_upload'; the next
   // submit resumes it with a fresh presigned URL instead of creating a twin.
   const [resumeId, setResumeId] = useState<string | null>(null);
+  const [resumeLoading, setResumeLoading] = useState(false);
   // The server's effective audio cap (null when the transcriber has no
   // per-request limit). Default matches the production Groq config until the
   // real value loads.
   const [maxAudioMB, setMaxAudioMB] = useState<number | null>(25);
   const [exampleLoaded, setExampleLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const previousResume = useRef<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("example") !== EXAMPLE_MEETING.slug) return;
-    setMode("paste");
-    setTitle(EXAMPLE_MEETING.title);
-    setPastedText(EXAMPLE_MEETING.transcript);
-    setExampleLoaded(true);
-  }, []);
+    const resume = resumeParam;
+    if (resume) {
+      let cancelled = false;
+      previousResume.current = resume;
+      setMode("upload");
+      setResumeLoading(true);
+      const loadMeeting = async () => {
+        try {
+          const res = await fetch(`/api/meetings/${encodeURIComponent(resume)}`);
+          const data = await res.json().catch(() => null);
+          if (cancelled) return;
+          if (!res.ok || data?.meeting?.sourceType !== "upload") {
+            throw new Error("This interrupted upload could not be found. Start a new meeting instead.");
+          }
+          if (data.meeting.status !== "awaiting_upload") {
+            router.replace(`/app/meetings/${encodeURIComponent(resume)}`);
+            return;
+          }
+          setResumeId(resume);
+          setTitle(data.meeting.title ?? "");
+          setLanguage(data.meeting.language ?? "en");
+        } catch (cause) {
+          if (!cancelled) {
+            setResumeId(null);
+            setError(cause instanceof Error ? cause.message : "Could not load the interrupted upload.");
+          }
+        } finally {
+          if (!cancelled) setResumeLoading(false);
+        }
+      };
+      void loadMeeting();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const wasResuming = previousResume.current !== null;
+    previousResume.current = null;
+    setResumeId(null);
+    setResumeLoading(false);
+    if (wasResuming) {
+      setMode("upload");
+      setTitle("");
+      setLanguage("en");
+      setPastedText("");
+      setExampleLoaded(false);
+      setFile(null);
+      setError(null);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+    if (exampleParam === EXAMPLE_MEETING.slug) {
+      setMode("paste");
+      setTitle(EXAMPLE_MEETING.title);
+      setPastedText(EXAMPLE_MEETING.transcript);
+      setExampleLoaded(true);
+    }
+  }, [resumeParam, exampleParam, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +188,12 @@ export default function UploadPage() {
     setError(null);
     setResumeId(null);
     if (fileRef.current) fileRef.current.value = "";
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("resume")) {
+      params.delete("resume");
+      const query = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    }
   };
 
   /** PUT the file to a presigned URL, surfacing network/CORS failures. */
@@ -283,6 +343,8 @@ export default function UploadPage() {
           }
           meetingId = data.meeting.id;
           uploadUrl = data.uploadUrl;
+          setResumeId(meetingId);
+          window.history.replaceState(null, "", `/app/upload?resume=${encodeURIComponent(meetingId)}`);
         }
 
         // Step 2: Upload audio directly to R2. Skip when uploadUrl is a fake
@@ -386,6 +448,17 @@ export default function UploadPage() {
           </div>
 
           <div className="space-y-6 py-6">
+            {resumeLoading && (
+              <Alert variant="info" role="status">
+                <AlertDescription>Loading the interrupted upload…</AlertDescription>
+              </Alert>
+            )}
+            {resumeId && !file && !resumeLoading && (
+              <Alert variant="info">
+                <AlertTitle>Resume the interrupted upload</AlertTitle>
+                <AlertDescription>Choose the recording again. Its meeting details are restored, and submitting will reuse this meeting instead of creating a duplicate.</AlertDescription>
+              </Alert>
+            )}
             {exampleLoaded && mode === "paste" && (
               <Alert variant="info" role="status">
                 <AlertTitle>Example transcript loaded</AlertTitle>
@@ -503,7 +576,7 @@ export default function UploadPage() {
 
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-meta leading-relaxed text-muted-foreground">You can leave the meeting page while processing runs.</p>
-              <Button onClick={handleSubmit} disabled={uploading} loading={uploading} aria-busy={uploading} size="xl" className="rounded-sm sm:min-w-44">
+              <Button onClick={handleSubmit} disabled={uploading || resumeLoading} loading={uploading} aria-busy={uploading} size="xl" className="rounded-sm sm:min-w-44">
                 {submitLabel}
               </Button>
             </div>
