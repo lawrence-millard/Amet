@@ -2,7 +2,7 @@
 
 import { useAuth, useSignIn } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   AuthError,
@@ -50,10 +50,16 @@ export function SignInForm() {
   const [oauthPending, setOauthPending] = useState<AmetOAuthStrategy | null>(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const resetView = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isLoaded && isSignedIn) router.replace("/app");
   }, [isLoaded, isSignedIn, router]);
+
+  useEffect(() => {
+    if (pending || (view !== "reset-email" && view !== "reset-code" && view !== "reset-password")) return;
+    resetView.current?.querySelector("input")?.focus();
+  }, [pending, view]);
 
   if (!signIn || (isLoaded && isSignedIn)) return <AuthLoading label="Opening your meetings" />;
 
@@ -278,7 +284,7 @@ export function SignInForm() {
 
   if (view === "reset-email") {
     return (
-      <div>
+      <div ref={resetView}>
         <AuthHeading index="Account / recovery 01" title="Reset your password." description="Enter the email on your Amet account and we’ll send a secure reset code." />
         <form onSubmit={startReset} className="mt-6 grid gap-5" aria-busy={busy}>
           {error && <AuthError>{error}</AuthError>}
@@ -292,7 +298,7 @@ export function SignInForm() {
 
   if (view === "reset-code") {
     return (
-      <div>
+      <div ref={resetView}>
         <AuthHeading index="Account / recovery 02" title="Check your inbox." description={`Enter the six-digit code sent to ${email.trim()}.`} />
         <form onSubmit={submitResetCode} className="mt-6 grid gap-5" aria-busy={busy}>
           {error && <AuthError>{error}</AuthError>}
@@ -310,7 +316,7 @@ export function SignInForm() {
 
   if (view === "reset-password") {
     return (
-      <div>
+      <div ref={resetView}>
         <AuthHeading index="Account / recovery 03" title="Choose a new password." description="Your code is verified. Set a new password to complete the reset and sign in." />
         <form onSubmit={submitNewPassword} className="mt-6 grid gap-5" aria-busy={busy}>
           {error && <AuthError>{error}</AuthError>}

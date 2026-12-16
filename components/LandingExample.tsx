@@ -65,7 +65,7 @@ export function LandingExample() {
             onClick={showReceipt}
             onFocus={() => setPlaying(false)}
             aria-controls="hero-receipt-passage"
-            aria-expanded={visiblePhase === 2}
+            aria-pressed={visiblePhase === 2}
             className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-sm border-b border-success-foreground px-0 py-1 text-ui font-medium text-success-foreground outline-none transition-colors hover:bg-success/8 focus-visible:ring-2 focus-visible:ring-ring"
           >
             {visiblePhase === 2 ? "Receipt highlighted" : "Show the receipt"} · 0:52 ↗

@@ -27,7 +27,8 @@ export function WaitlistCtaLink({
         );
         if (input) {
           event.preventDefault();
-          input.scrollIntoView({ behavior: "smooth", block: "center" });
+          const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+          input.scrollIntoView({ behavior, block: "center" });
           input.focus({ preventScroll: true });
         }
       }}

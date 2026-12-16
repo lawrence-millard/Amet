@@ -18,10 +18,15 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
   const nameId = useId();
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const trackedEngage = useRef(false);
+  const successMessage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     trackLandingEvent("waitlist_view", source);
   }, [source]);
+
+  useEffect(() => {
+    if (status.state === "success") successMessage.current?.focus();
+  }, [status.state]);
 
   function trackEngage() {
     if (trackedEngage.current) return;
@@ -74,7 +79,7 @@ export function WaitlistForm({ source = "landing-hero" }: { source?: string }) {
 
   if (status.state === "success") {
     return (
-      <Alert variant="success" role="status" className="w-full px-4 py-4">
+      <Alert ref={successMessage} variant="success" role="status" tabIndex={-1} className="w-full px-4 py-4">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.25" />
           <path d="M5 8l2 2 4-4" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
