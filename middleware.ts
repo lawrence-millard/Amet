@@ -20,6 +20,7 @@ export const config = {
     "/app/:path*",
     "/sign-in/:path*",
     "/sign-up/:path*",
+    "/sso-callback/:path*",
     "/api/:path*",
   ],
 };

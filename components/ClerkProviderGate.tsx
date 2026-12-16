@@ -8,7 +8,7 @@ const ClerkProvider = dynamic(() =>
   import("@clerk/nextjs").then((module) => module.ClerkProvider),
 );
 
-const clerkRoutes = ["/app", "/sign-in", "/sign-up"];
+const clerkRoutes = ["/app", "/sign-in", "/sign-up", "/sso-callback"];
 
 export function ClerkProviderGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
