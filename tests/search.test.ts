@@ -10,7 +10,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "../db/schema.ts";
 import { connectionString, skipDb } from "./db-env.ts";
 import { eq } from "drizzle-orm";
-import { searchPassages } from "../lib/search.ts";
+import { retrievePassages, searchPassages } from "../lib/search.ts";
 
 const pg = postgres(connectionString ?? "postgresql://127.0.0.1:5432/amet", { max: 5, idle_timeout: 5 });
 const db = drizzle(pg, { schema });
@@ -70,6 +70,13 @@ async function createMeetingWithTranscript(
 
   return mId;
 }
+
+test("retrieval contract: blank queries return no passages without a database", async () => {
+  assert.deepEqual(
+    await retrievePassages({ userId: crypto.randomUUID(), query: "   " }),
+    [],
+  );
+});
 
 test("search: finds passages across multiple meetings with segment ids and times", { skip: skipDb }, async () => {
   const user = await createUser(`clerk-search2-${Date.now()}`);
