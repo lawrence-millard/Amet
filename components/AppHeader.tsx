@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth, useClerk, UserButton } from "@clerk/nextjs";
+import { useAuth, UserButton } from "@clerk/nextjs";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ const NAV_ITEMS = [
 export function AppHeader() {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
-  const clerk = useClerk();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-lg">
@@ -65,8 +64,8 @@ export function AppHeader() {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={() => clerk.openSignIn()} className="rounded-sm max-sm:hidden">Sign in</Button>
-            <Button size="lg" onClick={() => clerk.openSignUp()} className="rounded-sm">Get started</Button>
+            <Button render={<Link href="/sign-in" />} variant="ghost" className="rounded-sm max-sm:hidden">Sign in</Button>
+            <Button render={<Link href="/sign-up" />} size="lg" className="rounded-sm">Get started</Button>
             <ThemeToggle />
           </div>
         )}
