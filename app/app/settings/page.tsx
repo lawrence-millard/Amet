@@ -17,9 +17,7 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { completeAccountDeletion } from "./deletion";
 
@@ -85,56 +83,47 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
-      <header>
-        <p className="text-meta font-medium uppercase tracking-[0.14em] text-muted-foreground">Your workspace</p>
-        <h1 className="mt-2 font-heading text-[2rem] font-semibold leading-none tracking-[-0.035em] text-foreground sm:text-[2.5rem]">Settings</h1>
-        <p className="mt-3 text-ui leading-relaxed text-muted-foreground">Manage your account, session, and data.</p>
+      <header className="border-b border-border pb-7">
+        <h1 className="font-heading text-[3rem] leading-none tracking-[-0.045em] text-foreground sm:text-[3.5rem]">Settings</h1>
+        <p className="mt-4 text-ui leading-relaxed text-muted-foreground">Manage your account, session, and data.</p>
       </header>
 
-      <div className="mt-7 space-y-5">
-        <Card className="overflow-hidden rounded-2xl shadow-xs/5">
-          <CardHeader className="border-b border-border bg-secondary/25">
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">Account</CardTitle>
-              <Badge variant="outline" size="sm" className="rounded-full text-muted-foreground">Private</Badge>
+      <div>
+        <section className="py-7" aria-labelledby="account-heading">
+          <div className="flex items-baseline justify-between gap-4">
+            <div>
+              <h2 id="account-heading" className="font-heading text-h2 tracking-[-0.025em] text-foreground">Account</h2>
+              <p className="mt-1 text-ui-sm text-muted-foreground">The identity linked to your meeting archive.</p>
             </div>
-            <CardDescription>The identity linked to your meeting archive.</CardDescription>
-          </CardHeader>
-          <CardPanel className="p-0">
-            <div className="flex items-center gap-4 px-5 py-5 sm:px-6">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary font-heading text-ui font-semibold text-foreground">{initials}</span>
-              <div className="min-w-0">
-                <p className="truncate text-ui font-semibold text-foreground">{displayName}</p>
-                <p className="mt-1 break-all text-ui-sm text-muted-foreground">{email ?? "No email available"}</p>
-              </div>
+            <span className="font-mono text-meta uppercase tracking-[0.12em] text-muted-foreground">Private</span>
+          </div>
+          <div className="mt-5 flex items-center gap-5 border-y border-border py-5">
+            <span className="font-heading text-h1 tracking-[-0.04em] text-muted-foreground" aria-hidden="true">{initials}</span>
+            <div className="min-w-0">
+              <p className="truncate text-ui font-semibold text-foreground">{displayName}</p>
+              <p className="mt-1 break-all text-ui-sm text-muted-foreground">{email ?? "No email available"}</p>
             </div>
-            <div className="flex flex-col gap-3 border-t border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div>
-                <p className="text-ui-sm font-medium text-foreground">Sign out</p>
-                <p className="mt-0.5 text-meta text-muted-foreground">End your session on this device.</p>
-              </div>
-              <Button variant="outline" onClick={handleSignOut} loading={signingOut} className="self-start sm:self-auto">Sign out</Button>
+          </div>
+          <div className="flex flex-col gap-3 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-ui-sm font-medium text-foreground">Sign out</p>
+              <p className="mt-0.5 text-meta text-muted-foreground">End your session on this device.</p>
             </div>
-          </CardPanel>
-        </Card>
+            <Button variant="outline" onClick={handleSignOut} loading={signingOut} className="self-start rounded-sm sm:self-auto">Sign out</Button>
+          </div>
+        </section>
 
-        <Card className="overflow-hidden rounded-2xl border-destructive/30 shadow-xs/5">
-          <CardHeader className="border-b border-destructive/20 bg-destructive/4">
-            <CardTitle className="text-lg text-destructive-foreground">Danger zone</CardTitle>
-            <CardDescription className="text-destructive-foreground/80">Permanent actions that affect your entire account.</CardDescription>
-          </CardHeader>
-          <CardPanel className="p-5 sm:p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="max-w-lg">
-                <p className="text-ui font-semibold text-foreground">Delete account</p>
-                <p className="mt-1.5 text-ui-sm leading-relaxed text-muted-foreground">
-                  Permanently delete your account, all meetings, transcripts, summaries, action items, and uploaded audio. This cannot be undone.
-                </p>
-              </div>
-              <Button variant="destructive-outline" onClick={() => setShowDeleteConfirm(true)} className="shrink-0 self-start sm:self-auto">Delete account</Button>
+        <section className="mt-8 border-y border-destructive/30 py-6" aria-labelledby="danger-heading">
+          <h2 id="danger-heading" className="font-heading text-h2 tracking-[-0.025em] text-destructive-foreground">Danger zone</h2>
+          <p className="mt-1 text-ui-sm text-destructive-foreground/80">Permanent actions that affect your entire account.</p>
+          <div className="mt-5 flex flex-col gap-4 border-t border-destructive/20 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-lg">
+              <p className="text-ui font-semibold text-foreground">Delete account</p>
+              <p className="mt-1.5 text-ui-sm leading-relaxed text-muted-foreground">Permanently delete your account, all meetings, transcripts, summaries, action items, and uploaded audio. This cannot be undone.</p>
             </div>
-          </CardPanel>
-        </Card>
+            <Button variant="destructive-outline" onClick={() => setShowDeleteConfirm(true)} className="shrink-0 self-start rounded-sm sm:self-auto">Delete account</Button>
+          </div>
+        </section>
       </div>
 
       <AlertDialog open={showDeleteConfirm} onOpenChange={(open) => { if (!deleting) setShowDeleteConfirm(open); }}>

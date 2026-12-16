@@ -5,15 +5,7 @@ import { useState } from "react";
 
 import { EXAMPLE_MEETING } from "@/lib/example-meeting";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
 const STEPS = [
   { number: "01", title: "Add the conversation", description: "Upload a recording, or paste a transcript you already have." },
@@ -46,16 +38,13 @@ export function FirstRunGuide({ userId }: { userId: string }) {
 
   if (dismissed) {
     return (
-      <Empty className="min-h-80 rounded-2xl border border-border bg-card shadow-xs/5">
+      <Empty className="min-h-72 rounded-none border-y border-border bg-transparent shadow-none">
         <EmptyHeader>
-          <EmptyMedia variant="icon"><MeetingIcon /></EmptyMedia>
           <EmptyTitle>No meetings yet</EmptyTitle>
-          <EmptyDescription className="mt-2 leading-relaxed">
-            Add a recording or paste a transcript to start your searchable meeting archive.
-          </EmptyDescription>
+          <EmptyDescription className="mt-2 leading-relaxed">Add a recording or paste a transcript to start your searchable meeting archive.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button render={<Link href="/app/upload" />} size="lg">Add your first meeting</Button>
+          <Button render={<Link href="/app/upload" />} size="lg" className="rounded-sm">Add your first meeting</Button>
           <Button variant="ghost" onClick={() => setGuideDismissed(false)}>Show getting-started guide</Button>
         </EmptyContent>
       </Empty>
@@ -63,54 +52,33 @@ export function FirstRunGuide({ userId }: { userId: string }) {
   }
 
   return (
-    <Card aria-labelledby="first-run-heading" className="overflow-hidden shadow-card">
-      <div className="relative overflow-hidden px-5 pb-8 pt-8 sm:px-8 sm:pb-10 sm:pt-10 lg:px-10">
-        <div className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full border-[48px] border-secondary/60" aria-hidden="true" />
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setGuideDismissed(true)}
-          aria-label="Dismiss getting-started guide"
-          className="absolute right-3 top-3 z-1 text-muted-foreground sm:right-5 sm:top-5"
-        >
+    <section aria-labelledby="first-run-heading" className="border-y border-border">
+      <div className="relative grid gap-8 py-8 lg:grid-cols-12 lg:gap-8">
+        <Button variant="ghost" size="icon" onClick={() => setGuideDismissed(true)} aria-label="Dismiss getting-started guide" className="absolute right-0 top-3 z-1 rounded-sm text-muted-foreground">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
         </Button>
-
-        <div className="relative max-w-3xl">
-          <p className="text-meta font-medium uppercase tracking-[0.14em] text-muted-foreground">Your first meeting</p>
-          <h2 id="first-run-heading" className="mt-4 max-w-xl pr-8 font-heading text-[2rem] font-semibold leading-[1.08] tracking-[-0.035em] text-foreground sm:text-[2.75rem]">
-            From conversation to clear next steps.
-          </h2>
-          <p className="mt-4 max-w-2xl text-body leading-relaxed text-muted-foreground">
-            Amet turns recordings and transcripts into a useful summary, action items, and answers linked back to what was said.
-          </p>
-          <div className="mt-7 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
-            <Button render={<Link href="/app/upload" />} size="xl">Add your first meeting</Button>
-            <Button render={<Link href={`/app/upload?example=${EXAMPLE_MEETING.slug}`} />} variant="outline" size="xl">Try an example transcript</Button>
+        <div className="lg:col-span-7">
+          <p className="font-mono text-meta uppercase tracking-[0.14em] text-muted-foreground">Your first meeting</p>
+          <h2 id="first-run-heading" className="mt-4 max-w-xl pr-8 font-heading text-[2.5rem] leading-[1.04] tracking-[-0.04em] text-foreground sm:text-[3rem]">From conversation to clear next steps.</h2>
+          <p className="mt-4 max-w-xl text-body leading-relaxed text-muted-foreground">Amet turns recordings and transcripts into a useful summary, action items, and answers linked back to what was said.</p>
+        </div>
+        <div className="lg:col-span-4 lg:col-start-9 lg:border-l lg:border-border lg:pl-6">
+          <div className="flex flex-col items-stretch gap-3">
+            <Button render={<Link href="/app/upload" />} size="xl" className="rounded-sm">Add your first meeting</Button>
+            <Button render={<Link href={`/app/upload?example=${EXAMPLE_MEETING.slug}`} />} variant="outline" size="xl" className="rounded-sm">Try an example transcript</Button>
           </div>
-          <p className="mt-3 max-w-lg text-ui-sm leading-relaxed text-muted-foreground">
-            The example fills the paste form with a realistic meeting. Review it, then choose when to run real processing.
-          </p>
+          <p className="mt-4 max-w-md text-ui-sm leading-relaxed text-muted-foreground">The example fills the paste form with a realistic meeting. Review it, then choose when to run real processing.</p>
         </div>
       </div>
-
-      <ol className="grid border-t border-border bg-secondary/35 sm:grid-cols-3">
+      <ol className="border-t border-foreground">
         {STEPS.map((step) => (
-          <li key={step.number} className="border-b border-border px-5 py-5 last:border-b-0 sm:border-b-0 sm:border-r sm:px-6 sm:py-6 sm:last:border-r-0 lg:px-8">
-            <div className="flex items-start gap-4 sm:block">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card font-mono text-meta font-medium tabular-nums text-muted-foreground shadow-xs/5">{step.number}</span>
-              <div className="sm:mt-4">
-                <h3 className="text-ui font-semibold text-foreground">{step.title}</h3>
-                <p className="mt-1.5 text-ui-sm leading-relaxed text-muted-foreground">{step.description}</p>
-              </div>
-            </div>
+          <li key={step.number} className="grid gap-2 border-b border-border py-5 last:border-b-0 sm:grid-cols-[3rem_1fr_1.5fr] sm:gap-5">
+            <span className="font-mono text-meta text-muted-foreground">{step.number}</span>
+            <h3 className="text-ui font-semibold text-foreground">{step.title}</h3>
+            <p className="max-w-md text-ui-sm leading-relaxed text-muted-foreground">{step.description}</p>
           </li>
         ))}
       </ol>
-    </Card>
+    </section>
   );
-}
-
-function MeetingIcon() {
-  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" strokeWidth="1.5" /><path d="M6.5 7h7M6.5 10h7M6.5 13h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 }

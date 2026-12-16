@@ -11,13 +11,11 @@ import { FirstRunGuide } from "@/components/FirstRunGuide";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardPanel } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -163,87 +161,70 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-app px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-meta font-medium uppercase tracking-[0.14em] text-muted-foreground">Your workspace</p>
-          <h1 className="mt-2 font-heading text-[2rem] font-semibold leading-none tracking-[-0.035em] text-foreground sm:text-[2.5rem]">Meetings</h1>
-          <p className="mt-3 text-ui leading-relaxed text-muted-foreground">Every conversation, decision, and next step in one searchable place.</p>
+      <header className="grid gap-6 border-b border-border pb-7 sm:grid-cols-12">
+        <div className="sm:col-span-8">
+          <h1 className="font-heading text-[3rem] leading-none tracking-[-0.045em] text-foreground sm:text-[3.5rem]">Meetings</h1>
+          <p className="mt-4 max-w-md text-ui leading-relaxed text-muted-foreground">Every conversation, decision, and next step in one searchable place.</p>
         </div>
         {showNewMeeting && (
-          <Button render={<Link href="/app/upload" />} size="xl" className="self-start sm:self-auto">
-            <PlusIcon />
-            New meeting
-          </Button>
+          <div className="flex items-end sm:col-span-4 sm:justify-end">
+            <Button render={<Link href="/app/upload" />} size="xl" className="rounded-sm">
+              <PlusIcon />New meeting
+            </Button>
+          </div>
         )}
       </header>
 
-      <Card className="mt-7 rounded-xl shadow-none">
-        <CardPanel className="p-2">
-          <div className="relative">
-            <Input
-              ref={searchInputRef}
-              id="meeting-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => handleSearchInput(e.target.value)}
-              placeholder="Search summaries, decisions, and transcripts…"
-              aria-label="Search your meetings"
-              className="h-12 border-transparent bg-secondary/45 shadow-none before:hidden hover:bg-secondary/65 sm:h-11 [&_input]:px-11"
-              size="lg"
-            />
-            <span className="pointer-events-none absolute inset-y-0 left-0 z-2 flex items-center pl-4 text-muted-foreground"><SearchIcon /></span>
-            {(searchQuery || searchResults) && (
-              <Button variant="ghost" size="icon" onClick={clearSearch} className="absolute right-1.5 top-1/2 z-2 -translate-y-1/2 text-muted-foreground" aria-label="Clear search">
-                <CloseIcon />
-              </Button>
-            )}
-          </div>
-        </CardPanel>
-      </Card>
+      <div className="relative mt-2 border-b border-foreground">
+        <Input
+          ref={searchInputRef}
+          id="meeting-search"
+          type="search"
+          value={searchQuery}
+          onChange={(e) => handleSearchInput(e.target.value)}
+          placeholder="Search summaries, decisions, and transcripts…"
+          aria-label="Search your meetings"
+          className="h-14 rounded-none border-0 bg-transparent shadow-none before:hidden dark:bg-transparent [&_input]:px-9 [&_input]:text-body"
+          size="lg"
+        />
+        <span className="pointer-events-none absolute inset-y-0 left-0 z-2 flex items-center text-muted-foreground"><SearchIcon /></span>
+        {(searchQuery || searchResults) && (
+          <Button variant="ghost" size="icon" onClick={clearSearch} className="absolute right-0 top-1/2 z-2 -translate-y-1/2 rounded-sm text-muted-foreground" aria-label="Clear search"><CloseIcon /></Button>
+        )}
+      </div>
 
-      <div className="mt-6">
+      <div className="mt-8">
         {searchResults !== null && (
           <section aria-label="Search results">
             {searchError ? (
               <RequestError message="Search failed. Check your connection and try again." onRetry={() => void doSearch(searchQuery)} />
             ) : (
               <>
-                <p className="mb-4 min-h-5 text-ui-sm text-muted-foreground" aria-live="polite">
-                  {searching ? "Searching your archive…" : searchResults.length === 0 ? "" : `${searchResults.length} passage${searchResults.length === 1 ? "" : "s"} in ${new Set(searchResults.map((r) => r.meetingId)).size} meeting${new Set(searchResults.map((r) => r.meetingId)).size === 1 ? "" : "s"}`}
+                <p className="mb-5 min-h-5 font-mono text-meta text-muted-foreground" aria-live="polite">
+                  {searching ? "SEARCHING YOUR ARCHIVE…" : searchResults.length === 0 ? "" : `${searchResults.length} passage${searchResults.length === 1 ? "" : "s"} in ${new Set(searchResults.map((r) => r.meetingId)).size} meeting${new Set(searchResults.map((r) => r.meetingId)).size === 1 ? "" : "s"}`}
                 </p>
                 {searchResults.length > 0 && !searching ? (
-                  <ul className="space-y-4">
+                  <ul>
                     {groupByMeeting(searchResults).map((group) => (
-                      <li key={group.meeting.meetingId}>
-                        <Card className="overflow-hidden rounded-xl shadow-xs/5">
-                          <div className="flex items-center gap-3 border-b border-border bg-secondary/25 px-4 py-4 sm:px-5">
-                            <MeetingIcon />
-                            <div className="min-w-0 flex-1">
-                              <Link href={`/app/meetings/${group.meeting.meetingId}`} className="block truncate text-ui font-semibold text-foreground no-underline hover:underline">{group.meeting.meetingTitle}</Link>
-                              <p className="mt-1 text-meta text-muted-foreground tabular-nums">{formatDate(group.meeting.meetingCreatedAt)}</p>
-                            </div>
-                            <StatusBadge status={group.meeting.meetingStatus} />
+                      <li key={group.meeting.meetingId} className="mb-10 border-t border-foreground">
+                        <div className="flex items-end justify-between gap-4 py-4">
+                          <div className="min-w-0">
+                            <Link href={`/app/meetings/${group.meeting.meetingId}`} className="block truncate font-heading text-h2 text-foreground no-underline hover:underline">{group.meeting.meetingTitle}</Link>
+                            <p className="mt-1 font-mono text-meta text-muted-foreground tabular-nums">{formatDate(group.meeting.meetingCreatedAt)}</p>
                           </div>
-                          <ul className="divide-y divide-border">
-                            {group.hits.map((r, i) => (
-                              <li key={r.segmentId ?? `${r.meetingId}-summary-${i}`}>
-                                <Link
-                                  href={r.segmentId ? `/app/meetings/${r.meetingId}?segment=${r.segmentId}` : `/app/meetings/${r.meetingId}`}
-                                  className="group flex items-start gap-3 px-4 py-4 no-underline transition-colors hover:bg-secondary/35 sm:px-5"
-                                >
-                                  <span className="mt-0.5 shrink-0 rounded-md bg-secondary px-2 py-1 font-mono text-meta font-medium tabular-nums text-muted-foreground group-hover:bg-accent group-hover:text-foreground">
-                                    {r.matchTime !== null ? formatTime(r.matchTime) : r.segmentId ? "Text" : "Summary"}
-                                  </span>
-                                  <p className="min-w-0 flex-1 text-ui-sm leading-relaxed text-muted-foreground line-clamp-2">
-                                    {r.speakerLabel && <span className="font-medium text-foreground">{r.speakerLabel}: </span>}
-                                    {r.snippet}
-                                  </p>
-                                  <ChevronIcon />
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </Card>
+                          <StatusBadge status={group.meeting.meetingStatus} />
+                        </div>
+                        <ul className="border-t border-border">
+                          {group.hits.map((r, i) => (
+                            <li key={r.segmentId ?? `${r.meetingId}-summary-${i}`} className="border-b border-border">
+                              <Link href={r.segmentId ? `/app/meetings/${r.meetingId}?segment=${r.segmentId}` : `/app/meetings/${r.meetingId}`} className="group grid gap-2 py-4 no-underline sm:grid-cols-[4rem_1fr_auto] sm:gap-4">
+                                <span className="font-mono text-meta tabular-nums text-muted-foreground">{r.matchTime !== null ? formatTime(r.matchTime) : r.segmentId ? "TEXT" : "SUMMARY"}</span>
+                                <p className="min-w-0 text-ui leading-relaxed text-muted-foreground line-clamp-2">{r.speakerLabel && <span className="font-medium text-foreground">{r.speakerLabel}: </span>}{r.snippet}</p>
+                                <ChevronIcon />
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
                       </li>
                     ))}
                   </ul>
@@ -263,31 +244,26 @@ export default function DashboardPage() {
               <FirstRunGuide userId={userId ?? "current"} />
             ) : (
               <section aria-labelledby="recent-meetings-heading">
-                <div className="mb-3 flex items-center justify-between px-1">
-                  <h2 id="recent-meetings-heading" className="text-ui-sm font-semibold text-foreground">Recent meetings</h2>
-                  <span className="text-meta text-muted-foreground">{meetings.length} total</span>
+                <div className="flex items-baseline justify-between border-b border-foreground pb-3">
+                  <h2 id="recent-meetings-heading" className="text-ui font-medium text-foreground">Recent meetings</h2>
+                  <span className="font-mono text-meta text-muted-foreground">{meetings.length} TOTAL</span>
                 </div>
-                <Card className="overflow-hidden rounded-xl shadow-xs/5">
-                  <ul className="divide-y divide-border">
-                    {meetings.map((m) => (
-                      <li key={m.id}>
-                        <Link href={`/app/meetings/${m.id}`} className="group flex items-center gap-3 px-4 py-4 no-underline transition-colors hover:bg-secondary/35 sm:gap-4 sm:px-5 sm:py-5">
-                          <MeetingIcon />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-ui font-semibold text-foreground">{m.title}</p>
-                            <p className="mt-1.5 truncate text-meta text-muted-foreground tabular-nums">
-                              {m.createdAt ? formatDate(m.createdAt) : ""}
-                              {m.audioDurationSeconds ? ` · ${formatDuration(m.audioDurationSeconds)}` : ""}
-                              {m.sourceType === "paste" ? " · Pasted transcript" : " · Audio recording"}
-                            </p>
-                          </div>
-                          <StatusBadge status={m.status} />
-                          <ChevronIcon />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
+                <ul>
+                  {meetings.map((m, index) => (
+                    <li key={m.id} className="border-b border-border">
+                      <Link href={`/app/meetings/${m.id}`} className="group grid gap-3 py-5 no-underline sm:grid-cols-[2.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                        <span className="hidden font-mono text-meta text-muted-foreground sm:block">{String(index + 1).padStart(2, "0")}</span>
+                        <div className="min-w-0">
+                          <p className="truncate font-heading text-h2 tracking-[-0.02em] text-foreground">{m.title}</p>
+                          <p className="mt-1.5 truncate text-meta text-muted-foreground tabular-nums">
+                            {m.createdAt ? formatDate(m.createdAt) : ""}{m.audioDurationSeconds ? ` · ${formatDuration(m.audioDurationSeconds)}` : ""}{m.sourceType === "paste" ? " · Pasted transcript" : " · Audio recording"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-4"><StatusBadge status={m.status} /><ChevronIcon /></div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
           </>
@@ -313,9 +289,8 @@ function RequestError({ message, onRetry }: { message: string; onRetry: () => vo
 
 function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
   return (
-    <Empty className="rounded-2xl border border-border bg-card py-10 shadow-xs/5">
+    <Empty className="rounded-none border-y border-border bg-transparent py-10 shadow-none">
       <EmptyHeader>
-        <EmptyMedia variant="icon"><SearchIcon /></EmptyMedia>
         <EmptyTitle>No matches for “{query.trim()}”</EmptyTitle>
         <EmptyDescription className="mt-2 max-w-sm leading-relaxed">Check the spelling, try fewer words, or use “quotes” for an exact phrase.</EmptyDescription>
       </EmptyHeader>
@@ -350,9 +325,6 @@ function groupByMeeting(results: SearchResult[]): ResultGroup[] {
     group.hits.push(r);
   }
   return groups;
-}
-function MeetingIcon() {
-  return <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-secondary/55 text-muted-foreground max-sm:size-9"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-5"><rect x="3.5" y="3" width="13" height="14" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M6.5 7h7M6.5 10h7M6.5 13h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg></span>;
 }
 function SearchIcon() {
   return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true" className="size-[18px]"><path d="M8 13.5A5.5 5.5 0 1 0 8 2.5a5.5 5.5 0 0 0 0 11ZM15 15l-3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;

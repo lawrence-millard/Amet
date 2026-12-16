@@ -7,9 +7,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 
 import { EXAMPLE_MEETING } from "@/lib/example-meeting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardPanel, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -349,31 +347,27 @@ export default function UploadPage() {
 
   return (
     <div className="mx-auto max-w-app px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">
-      <header className="max-w-2xl">
-        <p className="text-meta font-medium uppercase tracking-[0.14em] text-muted-foreground">Add to your archive</p>
-        <h1 className="mt-2 font-heading text-[2rem] font-semibold leading-none tracking-[-0.035em] text-foreground sm:text-[2.5rem]">New meeting</h1>
-        <p className="mt-3 text-ui leading-relaxed text-muted-foreground">
+      <header className="grid gap-5 border-b border-border pb-7 sm:grid-cols-12">
+        <h1 className="font-heading text-[3rem] leading-none tracking-[-0.045em] text-foreground sm:col-span-7 sm:text-[3.5rem]">New meeting</h1>
+        <p className="max-w-md text-ui leading-relaxed text-muted-foreground sm:col-span-5 sm:pt-1">
           Add a recording or paste a transcript. Processing starts as soon as you submit.
         </p>
       </header>
 
-      <div className="mt-7 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <Card className="overflow-hidden rounded-2xl shadow-card">
-          <CardHeader className="border-b border-border bg-secondary/25 p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <CardTitle className="text-lg">Meeting source</CardTitle>
-                <CardDescription className="mt-1">Choose how you want to add the conversation.</CardDescription>
-              </div>
-              <Badge variant="outline" className="rounded-full text-muted-foreground max-sm:hidden">Step 1 of 1</Badge>
+      <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section className="border-y border-foreground" aria-labelledby="meeting-source-heading">
+          <div className="py-5">
+            <div>
+              <h2 id="meeting-source-heading" className="font-heading text-h2 tracking-[-0.025em] text-foreground">Meeting source</h2>
+              <p className="mt-1 text-ui-sm text-muted-foreground">Choose how you want to add the conversation.</p>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-secondary/60 p-1" role="group" aria-label="Meeting source">
+            <div className="mt-5 grid grid-cols-2 border-y border-border" role="group" aria-label="Meeting source">
               <button
                 type="button"
                 onClick={() => { setMode("upload"); resetError(); }}
                 aria-pressed={mode === "upload"}
-                className={`flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
-                  mode === "upload" ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
+                className={`flex h-11 items-center justify-center gap-2 border-r border-border px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
+                  mode === "upload" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <AudioIcon /> Upload audio
@@ -382,16 +376,16 @@ export default function UploadPage() {
                 type="button"
                 onClick={() => { setMode("paste"); resetError(); }}
                 aria-pressed={mode === "paste"}
-                className={`flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
-                  mode === "paste" ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
+                className={`flex h-11 items-center justify-center gap-2 px-3 text-ui-sm font-medium outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring ${
+                  mode === "paste" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <TranscriptIcon /> Paste transcript
               </button>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardPanel className="space-y-6 p-5 sm:p-6">
+          <div className="space-y-6 py-6">
             {exampleLoaded && mode === "paste" && (
               <Alert variant="info" role="status">
                 <AlertTitle>Example transcript loaded</AlertTitle>
@@ -410,7 +404,7 @@ export default function UploadPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Q4 roadmap planning"
-                  className="mt-2 h-11 sm:h-10"
+                  className="mt-2 h-11 rounded-sm sm:h-10"
                   size="lg"
                 />
               </div>
@@ -421,7 +415,7 @@ export default function UploadPage() {
                     id="language"
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
-                    className="h-11 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-9 text-ui text-foreground shadow-xs/5 outline-none transition-colors hover:border-ring/60 focus:border-ring focus:ring-[3px] focus:ring-ring/24 sm:h-10 sm:text-ui-sm dark:bg-input/32"
+                    className="h-11 w-full appearance-none rounded-sm border border-input bg-background px-3 pr-9 text-ui text-foreground shadow-none outline-none transition-colors hover:border-ring/60 focus:border-ring focus:ring-[3px] focus:ring-ring/24 sm:h-10 sm:text-ui-sm dark:bg-input/32"
                   >
                     <option value="en">English</option>
                     <option value="es">Spanish</option>
@@ -443,8 +437,8 @@ export default function UploadPage() {
               <div>
                 <span className="mb-2 block text-ui-sm font-medium text-foreground">Recording</span>
                 {file ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-border bg-secondary/35 px-4 py-4">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-card text-foreground shadow-xs/5"><AudioIcon /></span>
+                  <div className="flex items-center gap-3 border-y border-border py-4">
+                    <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground"><AudioIcon /></span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-ui font-medium text-foreground">{file.name}</p>
                       <p className="mt-1 text-meta text-muted-foreground tabular-nums">{(file.size / (1024 * 1024)).toFixed(1)} MB · ready to upload</p>
@@ -456,16 +450,16 @@ export default function UploadPage() {
                     onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                     onDragLeave={() => setDragging(false)}
                     onDrop={handleDrop}
-                    className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center outline-none transition-all focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/24 ${
-                      dragging ? "border-primary bg-accent" : "border-input bg-secondary/20 hover:border-ring/70 hover:bg-secondary/40"
+                    className={`group flex cursor-pointer flex-col items-center justify-center border border-dashed px-5 py-10 text-center outline-none transition-all focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/24 ${
+                      dragging ? "border-primary bg-accent" : "border-input hover:border-ring/70 hover:bg-secondary/30"
                     }`}
                   >
-                    <span className="flex size-12 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-xs/5 transition-transform group-hover:-translate-y-0.5"><UploadIcon /></span>
+                    <span className="flex size-6 items-center justify-center text-muted-foreground"><UploadIcon /></span>
                     <span className="mt-4 text-body font-medium text-foreground">{dragging ? "Drop to start the upload" : "Drop your recording here"}</span>
                     {!dragging && (
                       <>
                         <span className="mt-1 text-ui-sm text-muted-foreground">or choose a file from your device</span>
-                        <span className="mt-4 inline-flex h-9 items-center rounded-lg border border-input bg-card px-4 text-ui-sm font-medium text-foreground shadow-xs/5 transition-colors group-hover:bg-accent">Browse files</span>
+                        <span className="mt-4 inline-flex border-b border-foreground pb-1 text-ui-sm font-medium text-foreground">Browse files</span>
                       </>
                     )}
                     <span className="mt-5 text-meta text-muted-foreground">
@@ -487,7 +481,7 @@ export default function UploadPage() {
                   onChange={(e) => setPastedText(e.target.value)}
                   placeholder="Paste your meeting transcript here…"
                   rows={12}
-                  className="mt-2 [&_textarea]:field-sizing-fixed [&_textarea]:h-80 [&_textarea]:min-h-80 [&_textarea]:resize-y [&_textarea]:leading-relaxed"
+                  className="mt-2 rounded-sm [&_textarea]:field-sizing-fixed [&_textarea]:h-80 [&_textarea]:min-h-80 [&_textarea]:resize-y [&_textarea]:leading-relaxed"
                 />
               </div>
             )}
@@ -509,30 +503,26 @@ export default function UploadPage() {
 
             <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-meta leading-relaxed text-muted-foreground">You can leave the meeting page while processing runs.</p>
-              <Button onClick={handleSubmit} disabled={uploading} loading={uploading} aria-busy={uploading} size="xl" className="sm:min-w-44">
+              <Button onClick={handleSubmit} disabled={uploading} loading={uploading} aria-busy={uploading} size="xl" className="rounded-sm sm:min-w-44">
                 {submitLabel}
               </Button>
             </div>
-          </CardPanel>
-        </Card>
+          </div>
+        </section>
 
-        <aside className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1" aria-label="What happens next">
-          <Card className="rounded-2xl bg-secondary/30 shadow-none">
-            <CardHeader className="pb-3"><CardTitle className="text-base">What happens next</CardTitle></CardHeader>
-            <CardPanel>
-              <ol className="space-y-4">
-                <ProcessStep number="1" title="Add your words" description="Amet stores the recording or transcript with your meeting." />
-                <ProcessStep number="2" title="Generate the outcome" description="Audio is transcribed, then summarized with action items." />
-                <ProcessStep number="3" title="Review and ask" description="Check the result and follow citations back to the source." />
-              </ol>
-            </CardPanel>
-          </Card>
-          <Card className="rounded-2xl shadow-none">
-            <CardPanel className="p-5">
-              <p className="text-ui-sm font-semibold text-foreground">Grounded in your conversation</p>
-              <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">Summaries and answers are generated from the meeting content, with transcript citations available for review.</p>
-            </CardPanel>
-          </Card>
+        <aside className="border-t border-foreground pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0" aria-label="What happens next">
+          <section>
+            <h2 className="font-heading text-h2 tracking-[-0.025em] text-foreground">What happens next</h2>
+            <ol className="mt-4 border-t border-border">
+              <ProcessStep number="01" title="Add your words" description="Amet stores the recording or transcript with your meeting." />
+              <ProcessStep number="02" title="Generate the outcome" description="Audio is transcribed, then summarized with action items." />
+              <ProcessStep number="03" title="Review and ask" description="Check the result and follow citations back to the source." />
+            </ol>
+          </section>
+          <section className="mt-8 border-t border-border pt-5">
+            <p className="text-ui-sm font-semibold text-foreground">Grounded in your conversation</p>
+            <p className="mt-2 text-ui-sm leading-relaxed text-muted-foreground">Summaries and answers are generated from the meeting content, with transcript citations available for review.</p>
+          </section>
         </aside>
       </div>
     </div>
@@ -542,8 +532,8 @@ export default function UploadPage() {
 
 function ProcessStep({ number, title, description }: { number: string; title: string; description: string }) {
   return (
-    <li className="flex gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-card font-mono text-meta text-muted-foreground">{number}</span>
+    <li className="grid grid-cols-[2rem_1fr] gap-3 border-b border-border py-4">
+      <span className="font-mono text-meta text-muted-foreground">{number}</span>
       <div><p className="text-ui-sm font-medium text-foreground">{title}</p><p className="mt-1 text-meta leading-relaxed text-muted-foreground">{description}</p></div>
     </li>
   );
