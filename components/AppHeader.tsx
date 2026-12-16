@@ -11,6 +11,7 @@ import { Menu, MenuLinkItem, MenuPopup, MenuTrigger } from "@/components/ui/menu
 const NAV_ITEMS = [
   { href: "/app", label: "Meetings", active: (path: string) => path === "/app" || path.startsWith("/app/meetings/") },
   { href: "/app/upload", label: "New meeting", active: (path: string) => path === "/app/upload" },
+  { href: "/app/record", label: "Record tab", active: (path: string) => path === "/app/record" },
   { href: "/app/settings", label: "Settings", active: (path: string) => path.startsWith("/app/settings") },
 ] as const;
 
