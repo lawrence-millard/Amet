@@ -4,8 +4,12 @@ import { DitherShader, fillStyle } from "@/lib/dither";
 import type { DitherShaderProps } from "@/lib/dither";
 
 const FIELD = `
+float meetingSquare(float value) {
+  return value * value;
+}
+
 float meetingEnvelope(float x) {
-  return 0.2 + 0.8 * exp(-pow((x - 0.58) * 2.4, 2.0));
+  return 0.2 + 0.8 * exp(-meetingSquare((x - 0.58) * 2.4));
 }
 
 float meetingSignal(float x, float t) {
@@ -23,10 +27,10 @@ float field(vec2 uv, vec2 res, float t) {
   float horizon = baseHorizon + meetingSignal(uv.x, t);
   float distanceToSignal = (horizon - uv.y) * res.y;
   float body = smoothstep(-8.0, 42.0, distanceToSignal);
-  float crest = exp(-pow((uv.y - horizon) * res.y / 2.2, 2.0));
+  float crest = exp(-meetingSquare((uv.y - horizon) * res.y / 2.2));
 
   float echoY = baseHorizon - 0.15 + 0.6 * meetingSignal(uv.x + 0.07, t - 1.3);
-  float echo = 0.25 * exp(-pow((uv.y - echoY) * res.y / 5.0, 2.0));
+  float echo = 0.25 * exp(-meetingSquare((uv.y - echoY) * res.y / 5.0));
   float sparseCells = smoothstep(0.975, 1.0, hash21(floor(uv * res)))
     * smoothstep(0.48, 0.85, uv.y) * 0.55;
   float upperFade = 1.0 - smoothstep(baseHorizon + 0.04, baseHorizon + 0.35, uv.y);
