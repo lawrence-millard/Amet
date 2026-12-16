@@ -5,9 +5,8 @@ import type { ReactNode } from "react";
 
 import { trackLandingEvent } from "@/lib/track-landing-event";
 
-// The landing page has exactly one conversion point: the waitlist form in the
-// hero. Every other call to action links here, counts a click, and puts the
-// keyboard focus on the email field.
+// The landing page has exactly one conversion point. Every other call to
+// action links here, counts a click, and puts keyboard focus on the email field.
 export function WaitlistCtaLink({
   source,
   className,
